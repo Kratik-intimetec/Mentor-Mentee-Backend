@@ -1,0 +1,23 @@
+{
+  "UserId": 1,
+  "UserName": "test.user@example.com",
+  "Email": "test.user@example.com",
+  "Password": "Password123!",
+  "FirstName": "Test",
+  "LastName": "User",
+  "FullName": "Test User",
+  "MalformedHashEmail": "malformed.hash@example.com",
+  "InvalidCredentialsMessage": "Invalid email or password.",
+  "LoginRequest": {
+    "Email": "test.user@example.com",
+    "Password": "Password123!"
+  },
+  "InvalidEmailLoginRequest": {
+    "Email": "not-an-email",
+    "Password": "x"
+  },
+  "UnknownEmailLoginRequest": {
+    "Email": "unknown@example.com",
+    "Password": "Password123!"
+  }
+}
