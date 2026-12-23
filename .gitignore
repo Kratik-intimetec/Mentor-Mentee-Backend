@@ -1,0 +1,24 @@
+## .NET
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Visual Studio
+.vs/
+*.rsuser
+
+## Rider
+.idea/
+
+## OS
+Thumbs.db
+.DS_Store
+
+## User secrets
+**/appsettings.*.local.json
+secrets.json
