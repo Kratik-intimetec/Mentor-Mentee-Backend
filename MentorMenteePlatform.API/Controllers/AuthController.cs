@@ -21,28 +21,14 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<LoginResponseDto>> Login([FromBody] LoginRequestDto request)
     {
-        if (!ModelState.IsValid)
-        {
-            var errors = ModelState.Values
-                .SelectMany(v => v.Errors)
-                .Select(e => e.ErrorMessage)
-                .ToList();
-
-            return BadRequest(new LoginResponseDto
-            {
-                Success = false,
-                Message = string.Join(" ", errors)
-            });
-        }
-
         var result = await _authService.LoginAsync(request);
 
-        if (!result.Success)
+        if (result.Error is not null)
         {
-            return Unauthorized(result);
+            return Unauthorized(result.Error);
         }
 
-        return Ok(result);
+        return Ok(result.Success);
     }
 
     [HttpGet("me")]

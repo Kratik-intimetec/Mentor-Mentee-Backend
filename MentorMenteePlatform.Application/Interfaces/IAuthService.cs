@@ -4,5 +4,5 @@ namespace MentorMenteePlatform.Application.Interfaces;
 
 public interface IAuthService
 {
-    Task<LoginResponseDto> LoginAsync(LoginRequestDto request);
+    Task<LoginResult> LoginAsync(LoginRequestDto request);
 }

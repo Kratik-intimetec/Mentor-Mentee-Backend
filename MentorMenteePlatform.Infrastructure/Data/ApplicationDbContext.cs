@@ -1,3 +1,4 @@
+using MentorMenteePlatform.Application.Common;
 using MentorMenteePlatform.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +12,29 @@ public class ApplicationDbContext : DbContext
     }
 
     public DbSet<User> Users => Set<User>();
+
+    public override int SaveChanges()
+    {
+        NormalizeTrackedUserEmails();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        NormalizeTrackedUserEmails();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void NormalizeTrackedUserEmails()
+    {
+        foreach (var entry in ChangeTracker.Entries<User>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                entry.Entity.Email = EmailNormalizer.Normalize(entry.Entity.Email);
+            }
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -4,6 +4,11 @@ namespace MentorMenteePlatform.Infrastructure.Services;
 
 public class BcryptPasswordHasher : IPasswordHasher
 {
+    private static readonly string TimingSafeDummyHashValue =
+        BCrypt.Net.BCrypt.HashPassword("MentorMenteePlatform.TimingSafeDummyPassword");
+
+    public string TimingSafeDummyHash => TimingSafeDummyHashValue;
+
     public bool Verify(string password, string passwordHash)
     {
         try

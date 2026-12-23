@@ -5,6 +5,8 @@ namespace MentorMenteePlatform.Application.Services;
 
 public class AuthService : IAuthService
 {
+    private const string InvalidCredentialsMessage = "Invalid email or password.";
+
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
@@ -19,27 +21,23 @@ public class AuthService : IAuthService
         _jwtTokenGenerator = jwtTokenGenerator;
     }
 
-    public async Task<LoginResponseDto> LoginAsync(LoginRequestDto request)
+    public async Task<LoginResult> LoginAsync(LoginRequestDto request)
     {
-        var user = await _userRepository.GetByEmailAsync(request.Email.Trim().ToLowerInvariant());
+        var user = await _userRepository.GetByEmailAsync(request.Email);
+        var passwordHash = user?.PasswordHash ?? _passwordHasher.TimingSafeDummyHash;
+        var passwordValid = _passwordHasher.Verify(request.Password, passwordHash);
 
-        if (user is null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
+        if (user is null || !passwordValid)
         {
-            return new LoginResponseDto
-            {
-                Success = false,
-                Message = "Invalid email or password."
-            };
+            return LoginResult.Failed(InvalidCredentialsMessage);
         }
 
-        return new LoginResponseDto
+        return LoginResult.Succeeded(new LoginResponseDto
         {
-            Success = true,
-            Message = "Login successful.",
             UserId = user.Id,
             Email = user.Email,
             FullName = $"{user.FirstName} {user.LastName}".Trim(),
             Token = _jwtTokenGenerator.GenerateToken(user)
-        };
+        });
     }
 }

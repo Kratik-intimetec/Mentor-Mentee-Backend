@@ -1,3 +1,4 @@
+using MentorMenteePlatform.Application.Common;
 using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Domain.Entities;
 using MentorMenteePlatform.Infrastructure.Data;
@@ -16,8 +17,10 @@ public class UserRepository : IUserRepository
 
     public async Task<User?> GetByEmailAsync(string email)
     {
+        var normalizedEmail = EmailNormalizer.Normalize(email);
+
         return await _context.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Email == email);
+            .FirstOrDefaultAsync(u => u.Email == normalizedEmail);
     }
 }
