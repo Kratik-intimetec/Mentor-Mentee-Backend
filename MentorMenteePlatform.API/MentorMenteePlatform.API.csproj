@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DefaultLaunchProfile>http</DefaultLaunchProfile>
+    <UserSecretsId>mentor-mentee-platform-api-dev</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

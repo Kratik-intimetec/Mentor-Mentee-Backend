@@ -51,7 +51,10 @@ var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()
 
 if (string.IsNullOrWhiteSpace(jwtSettings.Key) || Encoding.UTF8.GetByteCount(jwtSettings.Key) < 32)
 {
-    throw new InvalidOperationException("Jwt:Key must be at least 32 bytes.");
+    var configurationHint = builder.Environment.IsDevelopment()
+        ? " Configure Jwt:Key with User Secrets (see README): dotnet user-secrets set \"Jwt:Key\" \"<your-secret-at-least-32-bytes>\" --project MentorMenteePlatform.API"
+        : " Set Jwt:Key via the Jwt__Key environment variable or your host's secret store.";
+    throw new InvalidOperationException("Jwt:Key must be at least 32 bytes." + configurationHint);
 }
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -71,11 +74,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+if (corsOrigins is null or { Length: 0 })
+{
+    throw new InvalidOperationException(
+        "Cors:AllowedOrigins must include at least one origin (see appsettings.json).");
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAngularApp", policy =>
     {
-        policy.WithOrigins("http://localhost:4200")
+        policy.WithOrigins(corsOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
@@ -95,44 +105,47 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowAngularApp");
-app.UseHttpsRedirection();
+if (IsHttpsEndpointConfigured(app.Configuration))
+{
+    app.UseHttpsRedirection();
+}
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-if (app.Environment.IsDevelopment())
+app.Run();
+
+static bool IsHttpsEndpointConfigured(IConfiguration configuration)
 {
-    app.Lifetime.ApplicationStarted.Register(() =>
+    static bool UrlListIncludesHttps(string? urls) =>
+        !string.IsNullOrWhiteSpace(urls) &&
+        urls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(url => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
+    if (UrlListIncludesHttps(configuration["urls"]))
     {
-        var address = app.Urls.FirstOrDefault(url => url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            ?? app.Urls.FirstOrDefault();
+        return true;
+    }
 
-        if (string.IsNullOrWhiteSpace(address))
+    if (UrlListIncludesHttps(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
+    {
+        return true;
+    }
+
+    if (UrlListIncludesHttps(configuration["applicationUrl"]))
+    {
+        return true;
+    }
+
+    foreach (var endpoint in configuration.GetSection("Kestrel:Endpoints").GetChildren())
+    {
+        if (UrlListIncludesHttps(endpoint["Url"]))
         {
-            address = "http://localhost:5203";
+            return true;
         }
+    }
 
-        address = address
-            .Replace("://[::]", "://localhost", StringComparison.OrdinalIgnoreCase)
-            .Replace("://0.0.0.0", "://localhost", StringComparison.OrdinalIgnoreCase)
-            .Replace("://+", "://localhost", StringComparison.OrdinalIgnoreCase)
-            .Replace("://*", "://localhost", StringComparison.OrdinalIgnoreCase);
-
-        var swaggerUrl = address.TrimEnd('/') + "/swagger";
-
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = swaggerUrl,
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            app.Logger.LogWarning(ex, "Could not open Swagger automatically at {SwaggerUrl}", swaggerUrl);
-        }
-    });
+    return false;
 }
 
-app.Run();
+public partial class Program;

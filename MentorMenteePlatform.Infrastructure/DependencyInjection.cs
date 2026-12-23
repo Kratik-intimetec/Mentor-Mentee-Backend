@@ -13,8 +13,17 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
+        services.AddDbContext<ApplicationDbContext>((_, options) =>
+        {
+            if (string.Equals(configuration["Testing:UseInMemoryDatabase"], "true", StringComparison.OrdinalIgnoreCase))
+            {
+                var databaseName = configuration["Testing:DatabaseName"] ?? "MentorMentee_IntegrationTests";
+                options.UseInMemoryDatabase(databaseName);
+                return;
+            }
+
+            options.UseSqlServer(configuration.GetConnectionString("DefaultConnection"));
+        });
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IPasswordHasher, BcryptPasswordHasher>();

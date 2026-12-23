@@ -35,4 +35,50 @@ public class UserRepositoryTests
         Assert.That(user, Is.Not.Null);
         Assert.That(user!.Email, Is.EqualTo(canonicalEmail));
     }
+
+    [Test]
+    public void SaveChanges_WithAcceptAllChangesOnSuccess_NormalizesUserEmail()
+    {
+        var databaseName = Guid.NewGuid().ToString("N");
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(databaseName)
+            .Options;
+
+        using var context = new ApplicationDbContext(options);
+        context.Database.EnsureCreated();
+        context.Users.Add(new User
+        {
+            Email = "  Foo@Bar.com  ",
+            FirstName = "Test",
+            LastName = "User",
+            PasswordHash = "hash"
+        });
+
+        context.SaveChanges(acceptAllChangesOnSuccess: true);
+
+        Assert.That(context.Users.Single().Email, Is.EqualTo("foo@bar.com"));
+    }
+
+    [Test]
+    public async Task SaveChangesAsync_WithAcceptAllChangesOnSuccess_NormalizesUserEmail()
+    {
+        var databaseName = Guid.NewGuid().ToString("N");
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(databaseName)
+            .Options;
+
+        await using var context = new ApplicationDbContext(options);
+        await context.Database.EnsureCreatedAsync();
+        context.Users.Add(new User
+        {
+            Email = "  Foo@Bar.com  ",
+            FirstName = "Test",
+            LastName = "User",
+            PasswordHash = "hash"
+        });
+
+        await context.SaveChangesAsync(acceptAllChangesOnSuccess: true);
+
+        Assert.That(context.Users.Single().Email, Is.EqualTo("foo@bar.com"));
+    }
 }
