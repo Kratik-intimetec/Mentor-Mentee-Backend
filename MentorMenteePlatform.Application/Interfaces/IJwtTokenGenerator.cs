@@ -4,5 +4,5 @@ namespace MentorMenteePlatform.Application.Interfaces;
 
 public interface IJwtTokenGenerator
 {
-    string GenerateToken(User user);
+    string GenerateToken(User user, string roleName);
 }

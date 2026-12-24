@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MentorMenteePlatform.Application.DTOs;
+using MentorMenteePlatform.Application.Exceptions;
 using MentorMenteePlatform.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +30,25 @@ public class AuthController : ControllerBase
         }
 
         return Ok(result.Success);
+    }
+
+    [HttpPost("register")]
+    [AllowAnonymous]
+    public async Task<ActionResult<LoginResponseDto>> Register([FromBody] RegisterRequestDto request)
+    {
+        try
+        {
+            var response = await _authService.RegisterAsync(request);
+            return Ok(response);
+        }
+        catch (AppValidationException ex)
+        {
+            return BadRequest(new LoginErrorResponseDto { Message = ex.Message });
+        }
+        catch (ConflictException ex)
+        {
+            return Conflict(new LoginErrorResponseDto { Message = ex.Message });
+        }
     }
 
     [HttpGet("me")]

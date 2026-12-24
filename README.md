@@ -43,17 +43,16 @@ dotnet run --project MentorMenteePlatform.API/MentorMenteePlatform.API.csproj --
 
 The default **`http`** launch profile binds HTTP only. HTTPS redirection is **not** enabled in that mode, so the Angular app (`http://localhost:4200`), `MentorMenteePlatform.API.http`, and Swagger work against `http://localhost:5203` without being redirected. Use the **`https`** launch profile (or any configuration that includes an `https://` endpoint) when you want HTTPS redirection.
 
-Development seed user:
-
-- Email: `demo@mentormentee.com`
-- Password: `Password123!`
+Development seeding creates **Roles** and **MenteeSkills** only. Create accounts via **Sign Up** (`POST /api/auth/register`) or your own local user data.
 
 ## Auth endpoints
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
+| `POST` | `/api/auth/register` | None | `{ "name", "email", "password", "role", "skillIds" }` → token + profile |
 | `POST` | `/api/auth/login` | None | `{ "email", "password" }` → token + profile |
 | `GET` | `/api/auth/me` | Bearer JWT | Current user profile |
+| `GET` | `/api/skills` | None | Skill catalog for mentee signup |
 
 ## Tests
 

@@ -1,3 +1,4 @@
+using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Application.Services;
 using MentorMenteePlatform.Infrastructure.Data;
@@ -13,6 +14,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton<IAppStrings, AppStrings>();
+
         services.AddDbContext<ApplicationDbContext>((_, options) =>
         {
             if (string.Equals(configuration["Testing:UseInMemoryDatabase"], "true", StringComparison.OrdinalIgnoreCase))
@@ -26,9 +29,12 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<IMenteeSkillRepository, MenteeSkillRepository>();
         services.AddScoped<IPasswordHasher, BcryptPasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ISkillService, SkillService>();
 
         return services;
     }
