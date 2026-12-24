@@ -14,7 +14,18 @@ public interface IAppStrings
     string MenteeSkillsTooMany { get; }
     string DuplicateSkillIds { get; }
     string UnknownSkillIds { get; }
-    string MentorMustNotHaveSkills { get; }
+    string MentorSkillsRequired { get; }
+    string DuplicateMentorSkills { get; }
+    string MentorExperienceInvalid { get; }
+    string MentorCertificatesRequired { get; }
+    string InvalidCertificateUpload { get; }
+    string CertificateSkillMismatch { get; }
+    string CertificateNotVerified { get; }
+    string CertificateAlreadyUsed { get; }
+    string InvalidCertificateFile { get; }
+    string CertificateFileTooLarge { get; }
+    string IncorrectCertificate { get; }
+    string CertificateVerificationUnavailable { get; }
     string RoleMentor { get; }
     string RoleMentee { get; }
     int MinMenteeSkills { get; }

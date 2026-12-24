@@ -18,5 +18,13 @@ public class RegisterRequestDto
     [Required(ErrorMessage = AppStrings.RoleRequiredMessage)]
     public string Role { get; set; } = string.Empty;
 
+    /// <summary>Mentee catalog skill ids (1–2).</summary>
     public List<int> SkillIds { get; set; } = [];
+
+    /// <summary>Mentor skill names (catalog or custom Other).</summary>
+    public List<string> Skills { get; set; } = [];
+
+    public List<Guid> CertificateUploadIds { get; set; } = [];
+
+    public int? YearsOfExperience { get; set; }
 }

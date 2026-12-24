@@ -28,6 +28,17 @@ Use a **new** random secret (rotate any key that was ever committed to git). You
 
 If the key is missing or too short, the API fails at startup with instructions.
 
+### Gemini API key (mentor certificate verification)
+
+**Do not commit `Gemini:ApiKey`.** Store it in User Secrets (or set `Gemini__ApiKey`):
+
+```bash
+cd MentorMenteePlatform.API
+dotnet user-secrets set "Gemini:ApiKey" "<your-gemini-api-key>"
+```
+
+Model name and timeout live under `Gemini` in `appsettings.json` (default `gemini-3.5-flash-lite`). Rotate any key that was pasted into chat or committed.
+
 ### CORS
 
 Allowed browser origins are listed in `Cors:AllowedOrigins` in `appsettings.json` (default `http://localhost:4200`). Add more URLs for other local front-end ports or hosts without changing `Program.cs`.
@@ -43,16 +54,18 @@ dotnet run --project MentorMenteePlatform.API/MentorMenteePlatform.API.csproj --
 
 The default **`http`** launch profile binds HTTP only. HTTPS redirection is **not** enabled in that mode, so the Angular app (`http://localhost:4200`), `MentorMenteePlatform.API.http`, and Swagger work against `http://localhost:5203` without being redirected. Use the **`https`** launch profile (or any configuration that includes an `https://` endpoint) when you want HTTPS redirection.
 
-Development seeding creates **Roles** and **MenteeSkills** only. Create accounts via **Sign Up** (`POST /api/auth/register`) or your own local user data.
+Development seeding creates **Roles**, **MenteeSkills**, and **MentorSkills**. Create accounts via **Sign Up** (`POST /api/auth/register`) or your own local user data.
 
 ## Auth endpoints
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `POST` | `/api/auth/register` | None | `{ "name", "email", "password", "role", "skillIds" }` → token + profile |
+| `POST` | `/api/auth/register` | None | Mentee: `{ name, email, password, role, skillIds }`. Mentor: also `skills`, `yearsOfExperience`, `certificateUploadIds` |
 | `POST` | `/api/auth/login` | None | `{ "email", "password" }` → token + profile |
 | `GET` | `/api/auth/me` | Bearer JWT | Current user profile |
 | `GET` | `/api/skills` | None | Skill catalog for mentee signup |
+| `GET` | `/api/mentor-skills` | None | Skill catalog for mentor signup (UI adds Other) |
+| `POST` | `/api/mentor-certificates/verify` | None (rate limited) | Multipart `file` + `skillName` → `{ uploadId, verified }` |
 
 ## Tests
 

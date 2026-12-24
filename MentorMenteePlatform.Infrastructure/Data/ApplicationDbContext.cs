@@ -14,6 +14,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<MenteeSkill> MenteeSkills => Set<MenteeSkill>();
+    public DbSet<MentorSkill> MentorSkills => Set<MentorSkill>();
+    public DbSet<MentorCertificate> MentorCertificates => Set<MentorCertificate>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
 
     public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
@@ -58,6 +60,7 @@ public class ApplicationDbContext : DbContext
             entity.Property(u => u.FirstName).HasMaxLength(100).IsRequired();
             entity.Property(u => u.LastName).HasMaxLength(100).IsRequired();
             entity.Property(u => u.Skills).HasMaxLength(500).IsRequired();
+            entity.Property(u => u.YearsOfExperience);
         });
 
         modelBuilder.Entity<Role>(entity =>
@@ -74,6 +77,29 @@ public class ApplicationDbContext : DbContext
             entity.HasKey(s => s.Id);
             entity.Property(s => s.Name).HasMaxLength(100).IsRequired();
             entity.HasIndex(s => s.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<MentorSkill>(entity =>
+        {
+            entity.ToTable("MentorSkills");
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Name).HasMaxLength(100).IsRequired();
+            entity.HasIndex(s => s.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<MentorCertificate>(entity =>
+        {
+            entity.ToTable("MentorCertificates");
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.SkillName).HasMaxLength(100).IsRequired();
+            entity.Property(c => c.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(c => c.FilePath).HasMaxLength(500).IsRequired();
+            entity.Property(c => c.ContentType).HasMaxLength(100).IsRequired();
+            entity.Property(c => c.UploadedAt).IsRequired();
+            entity.HasOne(c => c.User)
+                .WithMany(u => u.MentorCertificates)
+                .HasForeignKey(c => c.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UserRole>(entity =>

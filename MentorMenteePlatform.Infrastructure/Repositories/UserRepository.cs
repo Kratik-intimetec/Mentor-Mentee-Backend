@@ -33,7 +33,10 @@ public class UserRepository : IUserRepository
         return await _context.Users.AnyAsync(u => u.Email == normalizedEmail);
     }
 
-    public async Task<User> CreateWithRoleAsync(User user, int roleId)
+    public async Task<User> CreateWithRoleAsync(
+        User user,
+        int roleId,
+        IReadOnlyList<MentorCertificate>? certificates = null)
     {
         IDbContextTransaction? transaction = null;
         if (_context.Database.IsRelational())
@@ -51,6 +54,16 @@ public class UserRepository : IUserRepository
                 UserId = user.Id,
                 RoleId = roleId
             });
+
+            if (certificates is { Count: > 0 })
+            {
+                foreach (var certificate in certificates)
+                {
+                    certificate.UserId = user.Id;
+                    _context.MentorCertificates.Add(certificate);
+                }
+            }
+
             await _context.SaveChangesAsync();
 
             if (transaction is not null)

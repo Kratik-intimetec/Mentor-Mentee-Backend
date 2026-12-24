@@ -1,5 +1,6 @@
 using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.Interfaces;
+using MentorMenteePlatform.Application.Models;
 using MentorMenteePlatform.Application.Services;
 using MentorMenteePlatform.Infrastructure.Data;
 using MentorMenteePlatform.Infrastructure.Repositories;
@@ -15,6 +16,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IAppStrings, AppStrings>();
+        services.Configure<MentorOnboardingOptions>(configuration.GetSection(MentorOnboardingOptions.SectionName));
+        services.Configure<GeminiOptions>(configuration.GetSection(GeminiOptions.SectionName));
 
         services.AddDbContext<ApplicationDbContext>((_, options) =>
         {
@@ -28,13 +31,23 @@ public static class DependencyInjection
             options.UseSqlServer(configuration.GetConnectionString("DefaultConnection"));
         });
 
+        services.AddSingleton<IPendingCertificateStore, PendingCertificateStore>();
+        services.AddHttpClient<ICertificateVerifier, GeminiCertificateVerifier>((sp, client) =>
+        {
+            var gemini = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GeminiOptions>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(Math.Max(1, gemini.TimeoutSeconds));
+        });
+
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IMenteeSkillRepository, MenteeSkillRepository>();
+        services.AddScoped<IMentorSkillRepository, MentorSkillRepository>();
         services.AddScoped<IPasswordHasher, BcryptPasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ISkillService, SkillService>();
+        services.AddScoped<IMentorSkillService, MentorSkillService>();
+        services.AddScoped<IMentorCertificateService, MentorCertificateService>();
 
         return services;
     }

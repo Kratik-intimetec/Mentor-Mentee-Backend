@@ -3,6 +3,7 @@ using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Exceptions;
 using MentorMenteePlatform.Application.Interfaces;
+using MentorMenteePlatform.Application.Models;
 using MentorMenteePlatform.Domain.Entities;
 using MentorMenteePlatform.Test.Helpers;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,7 @@ public class RegisterAuthTests
     private Mock<IUserRepository> _userRepository = null!;
     private Mock<IRoleRepository> _roleRepository = null!;
     private Mock<IMenteeSkillRepository> _skillRepository = null!;
+    private Mock<IPendingCertificateStore> _pendingStore = null!;
     private Mock<IPasswordHasher> _passwordHasher = null!;
 
     [SetUp]
@@ -25,6 +27,7 @@ public class RegisterAuthTests
         _userRepository = new Mock<IUserRepository>();
         _roleRepository = new Mock<IRoleRepository>();
         _skillRepository = new Mock<IMenteeSkillRepository>();
+        _pendingStore = new Mock<IPendingCertificateStore>();
         _passwordHasher = new Mock<IPasswordHasher>();
 
         _passwordHasher.Setup(x => x.Hash(It.IsAny<string>())).Returns("hashed-password");
@@ -42,6 +45,7 @@ public class RegisterAuthTests
             _passwordHasher.Object,
             _roleRepository.Object,
             _skillRepository.Object,
+            _pendingStore.Object,
             _appStrings);
 
     private static RegisterRequestDto ValidMenteeRequest(params int[] skillIds) =>
@@ -54,6 +58,41 @@ public class RegisterAuthTests
             SkillIds = skillIds.ToList()
         };
 
+    private static RegisterRequestDto ValidMentorRequest(
+        IEnumerable<string> skills,
+        IEnumerable<Guid> uploadIds,
+        int yearsOfExperience) =>
+        new()
+        {
+            Name = "Mentor Person",
+            Email = "mentor@example.com",
+            Password = "Password123!",
+            Role = AppStrings.RoleMentorName,
+            Skills = skills.ToList(),
+            CertificateUploadIds = uploadIds.ToList(),
+            YearsOfExperience = yearsOfExperience
+        };
+
+    private PendingCertificateUpload SetupVerifiedUpload(Guid id, string skillName)
+    {
+        var pending = new PendingCertificateUpload
+        {
+            Id = id,
+            SkillName = skillName,
+            TempFilePath = Path.Combine(Path.GetTempPath(), $"{id:N}.pdf"),
+            OriginalFileName = $"{skillName}.pdf",
+            ContentType = "application/pdf",
+            IsVerified = true,
+            IsConsumed = false,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        _pendingStore.Setup(x => x.Get(id)).Returns(pending);
+        _pendingStore
+            .Setup(x => x.PromoteToPermanentAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Path.Combine(Path.GetTempPath(), $"perm-{id:N}.pdf"));
+        return pending;
+    }
+
     [Test]
     public async Task RegisterAsync_MenteeWithTwoSkills_ReturnsJwtAndPersistsUser()
     {
@@ -65,8 +104,8 @@ public class RegisterAuthTests
         _skillRepository.Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<int>>())).ReturnsAsync(skills);
         _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
         _userRepository
-            .Setup(x => x.CreateWithRoleAsync(It.IsAny<User>(), 2))
-            .ReturnsAsync((User user, int _) =>
+            .Setup(x => x.CreateWithRoleAsync(It.IsAny<User>(), 2, It.IsAny<IReadOnlyList<MentorCertificate>?>()))
+            .ReturnsAsync((User user, int _, IReadOnlyList<MentorCertificate>? _) =>
             {
                 user.Id = 10;
                 return user;
@@ -81,35 +120,46 @@ public class RegisterAuthTests
         Assert.That(response.Token, Is.Not.Null.And.Not.Empty);
         _userRepository.Verify(
             x => x.CreateWithRoleAsync(
-                It.Is<User>(u => u.Skills == "Python, Java" && u.PasswordHash == "hashed-password"),
-                2),
+                It.Is<User>(u =>
+                    u.Skills == "Python, Java"
+                    && u.PasswordHash == "hashed-password"
+                    && u.YearsOfExperience == null),
+                2,
+                null),
             Times.Once);
         _passwordHasher.Verify(x => x.Hash("Password123!"), Times.Once);
     }
 
     [Test]
-    public async Task RegisterAsync_MentorWithoutSkills_Succeeds()
+    public async Task RegisterAsync_MentorWithVerifiedCertificates_Succeeds()
     {
+        var pythonId = Guid.NewGuid();
+        var customId = Guid.NewGuid();
+        SetupVerifiedUpload(pythonId, "Python");
+        SetupVerifiedUpload(customId, "Kotlin");
         _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
         _userRepository
-            .Setup(x => x.CreateWithRoleAsync(It.IsAny<User>(), 1))
-            .ReturnsAsync((User user, int _) =>
+            .Setup(x => x.CreateWithRoleAsync(
+                It.IsAny<User>(),
+                1,
+                It.IsAny<IReadOnlyList<MentorCertificate>?>()))
+            .ReturnsAsync((User user, int _, IReadOnlyList<MentorCertificate>? _) =>
             {
                 user.Id = 11;
                 return user;
             });
 
-        var response = await CreateService().RegisterAsync(new RegisterRequestDto
-        {
-            Name = "Mentor Person",
-            Email = "mentor@example.com",
-            Password = "Password123!",
-            Role = AppStrings.RoleMentorName,
-            SkillIds = []
-        });
+        var response = await CreateService().RegisterAsync(
+            ValidMentorRequest(["Python", "Kotlin"], [pythonId, customId], 6));
 
         Assert.That(response.Role, Is.EqualTo(AppStrings.RoleMentorName));
         Assert.That(response.Token, Is.Not.Empty);
+        _userRepository.Verify(
+            x => x.CreateWithRoleAsync(
+                It.Is<User>(u => u.Skills == "Python, Kotlin" && u.YearsOfExperience == 6),
+                1,
+                It.Is<IReadOnlyList<MentorCertificate>?>(c => c != null && c.Count == 2)),
+            Times.Once);
     }
 
     [Test]
@@ -124,7 +174,12 @@ public class RegisterAuthTests
             () => CreateService().RegisterAsync(ValidMenteeRequest(1)));
 
         Assert.That(ex!.Message, Is.EqualTo(_appStrings.EmailAlreadyRegistered));
-        _userRepository.Verify(x => x.CreateWithRoleAsync(It.IsAny<User>(), It.IsAny<int>()), Times.Never);
+        _userRepository.Verify(
+            x => x.CreateWithRoleAsync(
+                It.IsAny<User>(),
+                It.IsAny<int>(),
+                It.IsAny<IReadOnlyList<MentorCertificate>?>()),
+            Times.Never);
     }
 
     [Test]
@@ -190,22 +245,114 @@ public class RegisterAuthTests
         Assert.That(ex!.Message, Is.EqualTo(_appStrings.UnknownSkillIds));
     }
 
-    [Test]
-    public void RegisterAsync_MentorWithSkills_ThrowsValidation()
+    [TestCase(4)]
+    [TestCase(5)]
+    public void RegisterAsync_MentorExperienceNotGreaterThanFive_ThrowsValidation(int years)
     {
         _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
 
         var ex = Assert.ThrowsAsync<AppValidationException>(
-            () => CreateService().RegisterAsync(new RegisterRequestDto
-            {
-                Name = "Mentor Person",
-                Email = "mentor@example.com",
-                Password = "Password123!",
-                Role = AppStrings.RoleMentorName,
-                SkillIds = [1]
-            }));
+            () => CreateService().RegisterAsync(
+                ValidMentorRequest(["Python"], [Guid.NewGuid()], years)));
 
-        Assert.That(ex!.Message, Is.EqualTo(_appStrings.MentorMustNotHaveSkills));
+        Assert.That(ex!.Message, Is.EqualTo(_appStrings.MentorExperienceInvalid));
+    }
+
+    [Test]
+    public void RegisterAsync_MentorWithNoSkills_ThrowsValidation()
+    {
+        _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(
+            () => CreateService().RegisterAsync(ValidMentorRequest([], [], 6)));
+
+        Assert.That(ex!.Message, Is.EqualTo(_appStrings.MentorSkillsRequired));
+    }
+
+    [Test]
+    public void RegisterAsync_MentorWithDuplicateSkills_ThrowsValidation()
+    {
+        _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(
+            () => CreateService().RegisterAsync(
+                ValidMentorRequest(["Python", " python "], [Guid.NewGuid(), Guid.NewGuid()], 6)));
+
+        Assert.That(ex!.Message, Is.EqualTo(_appStrings.DuplicateMentorSkills));
+    }
+
+    [Test]
+    public void RegisterAsync_MentorMissingCertificate_ThrowsValidation()
+    {
+        _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(
+            () => CreateService().RegisterAsync(ValidMentorRequest(["Python"], [], 6)));
+
+        Assert.That(ex!.Message, Is.EqualTo(_appStrings.MentorCertificatesRequired));
+    }
+
+    [Test]
+    public void RegisterAsync_MentorUnverifiedUpload_ThrowsValidation()
+    {
+        var uploadId = Guid.NewGuid();
+        _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
+        _pendingStore.Setup(x => x.Get(uploadId)).Returns(new PendingCertificateUpload
+        {
+            Id = uploadId,
+            SkillName = "Python",
+            IsVerified = false,
+            IsConsumed = false
+        });
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(
+            () => CreateService().RegisterAsync(ValidMentorRequest(["Python"], [uploadId], 6)));
+
+        Assert.That(ex!.Message, Is.EqualTo(_appStrings.CertificateNotVerified));
+    }
+
+    [Test]
+    public void RegisterAsync_MentorReusedUpload_ThrowsValidation()
+    {
+        var uploadId = Guid.NewGuid();
+        _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
+        _pendingStore.Setup(x => x.Get(uploadId)).Returns(new PendingCertificateUpload
+        {
+            Id = uploadId,
+            SkillName = "Python",
+            IsVerified = true,
+            IsConsumed = true
+        });
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(
+            () => CreateService().RegisterAsync(ValidMentorRequest(["Python"], [uploadId], 6)));
+
+        Assert.That(ex!.Message, Is.EqualTo(_appStrings.CertificateAlreadyUsed));
+    }
+
+    [Test]
+    public void RegisterAsync_MentorInvalidUploadId_ThrowsValidation()
+    {
+        _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
+        _pendingStore.Setup(x => x.Get(It.IsAny<Guid>())).Returns((PendingCertificateUpload?)null);
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(
+            () => CreateService().RegisterAsync(ValidMentorRequest(["Python"], [Guid.NewGuid()], 6)));
+
+        Assert.That(ex!.Message, Is.EqualTo(_appStrings.InvalidCertificateUpload));
+    }
+
+    [Test]
+    public void RegisterAsync_MentorCertificateSkillMismatch_ThrowsValidation()
+    {
+        var uploadId = Guid.NewGuid();
+        _userRepository.Setup(x => x.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
+        SetupVerifiedUpload(uploadId, "Java");
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(
+            () => CreateService().RegisterAsync(ValidMentorRequest(["Python"], [uploadId], 6)));
+
+        Assert.That(ex!.Message, Is.EqualTo(_appStrings.CertificateSkillMismatch));
     }
 
     [Test]
@@ -216,7 +363,10 @@ public class RegisterAuthTests
             .Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<int>>()))
             .ReturnsAsync([new MenteeSkill { Id = 1, Name = "Python" }]);
         _userRepository
-            .Setup(x => x.CreateWithRoleAsync(It.IsAny<User>(), It.IsAny<int>()))
+            .Setup(x => x.CreateWithRoleAsync(
+                It.IsAny<User>(),
+                It.IsAny<int>(),
+                It.IsAny<IReadOnlyList<MentorCertificate>?>()))
             .ThrowsAsync(new InvalidOperationException("save failed"));
 
         Assert.ThrowsAsync<InvalidOperationException>(

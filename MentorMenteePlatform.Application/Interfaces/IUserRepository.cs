@@ -8,5 +8,8 @@ public interface IUserRepository
 
     Task<bool> ExistsByEmailAsync(string email);
 
-    Task<User> CreateWithRoleAsync(User user, int roleId);
+    Task<User> CreateWithRoleAsync(
+        User user,
+        int roleId,
+        IReadOnlyList<MentorCertificate>? certificates = null);
 }

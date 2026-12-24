@@ -22,3 +22,6 @@ Thumbs.db
 ## User secrets
 **/appsettings.*.local.json
 secrets.json
+
+## Uploaded certificates (local)
+**/App_Data/

@@ -62,6 +62,12 @@ public class AuthApiIntegrationTests
             new MenteeSkill { Name = "C++" },
             new MenteeSkill { Name = "Generative AI" },
             new MenteeSkill { Name = "PHP" });
+        context.MentorSkills.AddRange(
+            new MentorSkill { Name = "C++" },
+            new MentorSkill { Name = "Java" },
+            new MentorSkill { Name = "Python" },
+            new MentorSkill { Name = "Node.js" },
+            new MentorSkill { Name = "React.js" });
         context.SaveChanges();
 
         _pythonSkillId = python.Id;
@@ -111,6 +117,18 @@ public class AuthApiIntegrationTests
         Assert.That(skills, Is.Not.Null);
         Assert.That(skills!.Count, Is.GreaterThanOrEqualTo(5));
         Assert.That(skills.Any(s => s.Name == "Python"), Is.True);
+    }
+
+    [Test]
+    public async Task GetMentorSkills_ReturnsSeededSkills()
+    {
+        var response = await _client.GetAsync("/api/mentor-skills");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var skills = await response.Content.ReadFromJsonAsync<List<SkillDto>>();
+        Assert.That(skills, Is.Not.Null);
+        Assert.That(skills!.Count, Is.EqualTo(5));
+        Assert.That(skills!.Any(s => s.Name == "React.js"), Is.True);
+        Assert.That(skills.Any(s => s.Name == "Other"), Is.False);
     }
 
     [Test]

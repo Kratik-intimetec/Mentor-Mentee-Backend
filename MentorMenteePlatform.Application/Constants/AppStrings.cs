@@ -17,7 +17,19 @@ public sealed class AppStrings : IAppStrings
     public const string MenteeSkillsTooManyMessage = "Select at most two skills.";
     public const string DuplicateSkillIdsMessage = "Skill selections must be unique.";
     public const string UnknownSkillIdsMessage = "One or more selected skills are invalid.";
-    public const string MentorMustNotHaveSkillsMessage = "Mentor accounts cannot include skills.";
+    public const string MentorSkillsRequiredMessage = "Select at least one skill.";
+    public const string DuplicateMentorSkillsMessage = "Skill selections must be unique.";
+    public const string MentorExperienceInvalidMessage = "Experience must be more than 5 years.";
+    public const string MentorCertificatesRequiredMessage = "Upload a verified certificate for each skill.";
+    public const string InvalidCertificateUploadMessage = "One or more certificate uploads are invalid.";
+    public const string CertificateSkillMismatchMessage = "A certificate does not match its skill.";
+    public const string CertificateNotVerifiedMessage = "Every certificate must be verified before registration.";
+    public const string CertificateAlreadyUsedMessage = "A certificate upload has already been used.";
+    public const string InvalidCertificateFileMessage = "Only PDF, JPG, and PNG files are allowed.";
+    public const string CertificateFileTooLargeMessage = "Certificate files must be 5 MB or smaller.";
+    public const string IncorrectCertificateMessage = "Please upload the correct certificate.";
+    public const string CertificateVerificationUnavailableMessage =
+        "Verification is unavailable. Please try again.";
 
     public const int MinMenteeSkillCount = 1;
     public const int MaxMenteeSkillCount = 2;
@@ -34,7 +46,18 @@ public sealed class AppStrings : IAppStrings
     public string MenteeSkillsTooMany => MenteeSkillsTooManyMessage;
     public string DuplicateSkillIds => DuplicateSkillIdsMessage;
     public string UnknownSkillIds => UnknownSkillIdsMessage;
-    public string MentorMustNotHaveSkills => MentorMustNotHaveSkillsMessage;
+    public string MentorSkillsRequired => MentorSkillsRequiredMessage;
+    public string DuplicateMentorSkills => DuplicateMentorSkillsMessage;
+    public string MentorExperienceInvalid => MentorExperienceInvalidMessage;
+    public string MentorCertificatesRequired => MentorCertificatesRequiredMessage;
+    public string InvalidCertificateUpload => InvalidCertificateUploadMessage;
+    public string CertificateSkillMismatch => CertificateSkillMismatchMessage;
+    public string CertificateNotVerified => CertificateNotVerifiedMessage;
+    public string CertificateAlreadyUsed => CertificateAlreadyUsedMessage;
+    public string InvalidCertificateFile => InvalidCertificateFileMessage;
+    public string CertificateFileTooLarge => CertificateFileTooLargeMessage;
+    public string IncorrectCertificate => IncorrectCertificateMessage;
+    public string CertificateVerificationUnavailable => CertificateVerificationUnavailableMessage;
     public string RoleMentor => RoleMentorName;
     public string RoleMentee => RoleMenteeName;
     public int MinMenteeSkills => MinMenteeSkillCount;
