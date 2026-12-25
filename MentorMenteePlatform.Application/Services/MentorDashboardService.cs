@@ -5,6 +5,7 @@ using MentorMenteePlatform.Application.Exceptions;
 using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Domain.Entities;
 using MentorMenteePlatform.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace MentorMenteePlatform.Application.Services;
 
@@ -15,17 +16,20 @@ public class MentorDashboardService : IMentorDashboardService
     private readonly IUserRepository _userRepository;
     private readonly IMentorshipRepository _mentorshipRepository;
     private readonly IMenteeRequestRepository _menteeRequestRepository;
+    private readonly INotificationRepository _notificationRepository;
     private readonly IAppStrings _appStrings;
 
     public MentorDashboardService(
         IUserRepository userRepository,
         IMentorshipRepository mentorshipRepository,
         IMenteeRequestRepository menteeRequestRepository,
+        INotificationRepository notificationRepository,
         IAppStrings appStrings)
     {
         _userRepository = userRepository;
         _mentorshipRepository = mentorshipRepository;
         _menteeRequestRepository = menteeRequestRepository;
+        _notificationRepository = notificationRepository;
         _appStrings = appStrings;
     }
 
@@ -92,9 +96,26 @@ public class MentorDashboardService : IMentorDashboardService
             .ToList();
     }
 
-    public async Task AcceptMenteeRequestAsync(int mentorUserId, int requestId)
+    public async Task<IReadOnlyList<MentorMenteeDto>> GetMenteesAsync(int mentorUserId)
     {
         await RequireMentorAsync(mentorUserId);
+        var mentorships = await _mentorshipRepository.GetActiveMentorshipsForMentorAsync(mentorUserId);
+
+        return mentorships
+            .Select(mentorship => new MentorMenteeDto
+            {
+                MenteeUserId = mentorship.MenteeUserId,
+                Name = SkillOverlap.FormatFullName(
+                    mentorship.Mentee.FirstName,
+                    mentorship.Mentee.LastName),
+                Skills = SkillOverlap.ParseSkillNames(mentorship.Mentee.Skills)
+            })
+            .ToList();
+    }
+
+    public async Task AcceptMenteeRequestAsync(int mentorUserId, int requestId)
+    {
+        var mentor = await RequireMentorAsync(mentorUserId);
         var request = await _menteeRequestRepository.GetByIdForMentorAsync(requestId, mentorUserId)
             ?? throw new AppValidationException(_appStrings.MenteeRequestNotFound);
 
@@ -108,23 +129,90 @@ public class MentorDashboardService : IMentorDashboardService
             throw new AppValidationException(_appStrings.MenteeRequestNotPending);
         }
 
-        var existing = await _mentorshipRepository.GetActiveMentorshipAsync(
+        var existingWithThisMentor = await _mentorshipRepository.GetActiveMentorshipAsync(
             mentorUserId,
             request.MenteeUserId);
-        if (existing is null)
+        var anyActiveForMentee = await _mentorshipRepository.GetLatestActiveForMenteeAsync(
+            request.MenteeUserId);
+
+        if (anyActiveForMentee is not null && existingWithThisMentor is null)
         {
-            await _mentorshipRepository.CreateMentorshipAsync(new Mentorship
-            {
-                MentorUserId = mentorUserId,
-                MenteeUserId = request.MenteeUserId,
-                Status = MentorshipStatus.Active,
-                CreatedAtUtc = DateTime.UtcNow
-            });
+            throw new AppValidationException(_appStrings.MentorshipAcceptConflict);
+        }
+
+        if (existingWithThisMentor is null)
+        {
+            await _mentorshipRepository.CreateMentorshipAsync(
+                new Mentorship
+                {
+                    MentorUserId = mentorUserId,
+                    MenteeUserId = request.MenteeUserId,
+                    Status = MentorshipStatus.Active,
+                    CreatedAtUtc = DateTime.UtcNow
+                },
+                saveChanges: false);
         }
 
         request.Status = MenteeRequestStatus.Accepted;
         request.AcceptedAtUtc = DateTime.UtcNow;
-        await _menteeRequestRepository.UpdateAsync(request);
+        await _menteeRequestRepository.UpdateAsync(request, saveChanges: false);
+        await _menteeRequestRepository.CancelPendingForMenteeExceptAsync(
+            request.MenteeUserId,
+            request.Id,
+            saveChanges: false);
+
+        var mentorName = SkillOverlap.FormatFullName(mentor.FirstName, mentor.LastName);
+        await _notificationRepository.AddAsync(
+            new Notification
+            {
+                UserId = request.MenteeUserId,
+                Message = string.Format(_appStrings.NotificationRequestAcceptedTemplate, mentorName),
+                IsRead = false,
+                CreatedAtUtc = DateTime.UtcNow
+            },
+            saveChanges: false);
+
+        try
+        {
+            await _menteeRequestRepository.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            throw new AppValidationException(_appStrings.MentorshipAcceptConflict);
+        }
+    }
+
+    public async Task RejectMenteeRequestAsync(int mentorUserId, int requestId)
+    {
+        var mentor = await RequireMentorAsync(mentorUserId);
+        var request = await _menteeRequestRepository.GetByIdForMentorAsync(requestId, mentorUserId)
+            ?? throw new AppValidationException(_appStrings.MenteeRequestNotFound);
+
+        if (request.Status == MenteeRequestStatus.Rejected)
+        {
+            return;
+        }
+
+        if (request.Status != MenteeRequestStatus.Pending)
+        {
+            throw new AppValidationException(_appStrings.MenteeRequestNotPending);
+        }
+
+        request.Status = MenteeRequestStatus.Rejected;
+        await _menteeRequestRepository.UpdateAsync(request, saveChanges: false);
+
+        var mentorName = SkillOverlap.FormatFullName(mentor.FirstName, mentor.LastName);
+        await _notificationRepository.AddAsync(
+            new Notification
+            {
+                UserId = request.MenteeUserId,
+                Message = string.Format(_appStrings.NotificationRequestRejectedTemplate, mentorName),
+                IsRead = false,
+                CreatedAtUtc = DateTime.UtcNow
+            },
+            saveChanges: false);
+
+        await _menteeRequestRepository.SaveChangesAsync();
     }
 
     public async Task<IReadOnlyList<MentorPendingFeedbackDto>> GetPendingFeedbackAsync(int mentorUserId)

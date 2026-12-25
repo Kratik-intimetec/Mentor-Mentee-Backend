@@ -49,6 +49,14 @@ public class MentorshipRepository : IMentorshipRepository
             .AsNoTracking()
             .CountAsync(m => m.MentorUserId == mentorUserId && m.Status == MentorshipStatus.Active);
 
+    public async Task<IReadOnlyList<Mentorship>> GetActiveMentorshipsForMentorAsync(int mentorUserId) =>
+        await _context.Mentorships
+            .AsNoTracking()
+            .Include(m => m.Mentee)
+            .Where(m => m.MentorUserId == mentorUserId && m.Status == MentorshipStatus.Active)
+            .OrderByDescending(m => m.CreatedAtUtc)
+            .ToListAsync();
+
     public async Task<int> CountSessionsInRangeForMentorAsync(
         int mentorUserId,
         DateTime rangeStartUtc,
@@ -103,10 +111,16 @@ public class MentorshipRepository : IMentorshipRepository
                 && m.MenteeUserId == menteeUserId
                 && m.Status == MentorshipStatus.Active);
 
-    public async Task<Mentorship> CreateMentorshipAsync(Mentorship mentorship)
+    public async Task<Mentorship> CreateMentorshipAsync(Mentorship mentorship, bool saveChanges = true)
     {
         _context.Mentorships.Add(mentorship);
-        await _context.SaveChangesAsync();
+        if (saveChanges)
+        {
+            await _context.SaveChangesAsync();
+        }
+
         return mentorship;
     }
+
+    public async Task SaveChangesAsync() => await _context.SaveChangesAsync();
 }

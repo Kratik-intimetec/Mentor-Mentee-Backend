@@ -237,7 +237,9 @@ public class MenteeApiIntegrationTests
         using var mentorsRequest = AuthorizedGet("/api/mentee/dashboard/recommended-mentors", _menteeToken);
         var mentorsResponse = await _client.SendAsync(mentorsRequest);
         var mentors = await mentorsResponse.Content.ReadFromJsonAsync<List<RecommendedMentorDto>>();
-        Assert.That(mentors, Is.Empty);
+        // No skill overlap → random Active mentor fallback (exactly one).
+        Assert.That(mentors, Has.Count.EqualTo(1));
+        Assert.That(mentors![0].Rating, Is.EqualTo(AppStrings.DefaultMentorRating));
 
         using var restore = new HttpRequestMessage(HttpMethod.Put, "/api/mentee/profile/skills");
         restore.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _menteeToken);

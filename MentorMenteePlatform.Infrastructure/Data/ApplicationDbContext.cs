@@ -1,4 +1,5 @@
 using MentorMenteePlatform.Application.Common;
+using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Domain.Entities;
 using MentorMenteePlatform.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<MentorshipSession> MentorshipSessions => Set<MentorshipSession>();
     public DbSet<MenteeRequest> MenteeRequests => Set<MenteeRequest>();
     public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
 
@@ -66,6 +68,7 @@ public class ApplicationDbContext : DbContext
             entity.Property(u => u.PasswordHash).HasMaxLength(500).IsRequired();
             entity.Property(u => u.FirstName).HasMaxLength(100).IsRequired();
             entity.Property(u => u.LastName).HasMaxLength(100).IsRequired();
+            entity.Property(u => u.ContactNumber).HasMaxLength(AppStrings.ContactNumberLength);
             entity.Property(u => u.Skills).HasMaxLength(500).IsRequired();
             entity.Property(u => u.YearsOfExperience);
             // Always persist Status on insert. HasDefaultValue + enum 0 (PendingQuiz)
@@ -178,6 +181,10 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(m => new { m.MenteeUserId, m.Status, m.CreatedAtUtc });
             entity.HasIndex(m => m.MentorUserId);
+            entity.HasIndex(m => m.MenteeUserId)
+                .IsUnique()
+                .HasFilter("[Status] = 'Active'")
+                .HasDatabaseName("IX_Mentorships_OneActiveMentorPerMentee");
         });
 
         modelBuilder.Entity<MentorshipSession>(entity =>
@@ -215,6 +222,10 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(r => r.MenteeUserId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(r => new { r.MentorUserId, r.Status, r.CreatedAtUtc });
+            entity.HasIndex(r => new { r.MenteeUserId, r.MentorUserId })
+                .IsUnique()
+                .HasFilter("[Status] = 'Pending'")
+                .HasDatabaseName("IX_MenteeRequests_OnePendingPerPair");
         });
 
         modelBuilder.Entity<SessionFeedback>(entity =>
@@ -232,6 +243,20 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(f => f.SessionId).IsUnique();
             entity.HasIndex(f => f.MentorUserId);
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.ToTable("Notifications");
+            entity.HasKey(n => n.Id);
+            entity.Property(n => n.Message).HasMaxLength(500).IsRequired();
+            entity.Property(n => n.IsRead).IsRequired();
+            entity.Property(n => n.CreatedAtUtc).IsRequired();
+            entity.HasOne(n => n.User)
+                .WithMany()
+                .HasForeignKey(n => n.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(n => new { n.UserId, n.CreatedAtUtc });
         });
     }
 }

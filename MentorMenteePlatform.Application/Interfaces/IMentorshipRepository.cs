@@ -14,6 +14,8 @@ public interface IMentorshipRepository
 
     Task<int> CountActiveMentorshipsForMentorAsync(int mentorUserId);
 
+    Task<IReadOnlyList<Mentorship>> GetActiveMentorshipsForMentorAsync(int mentorUserId);
+
     Task<int> CountSessionsInRangeForMentorAsync(
         int mentorUserId,
         DateTime rangeStartUtc,
@@ -30,5 +32,7 @@ public interface IMentorshipRepository
 
     Task<Mentorship?> GetActiveMentorshipAsync(int mentorUserId, int menteeUserId);
 
-    Task<Mentorship> CreateMentorshipAsync(Mentorship mentorship);
+    Task<Mentorship> CreateMentorshipAsync(Mentorship mentorship, bool saveChanges = true);
+
+    Task SaveChangesAsync();
 }

@@ -43,8 +43,21 @@ public class MenteeProfileServiceTests
 
         Assert.That(profile.Name, Is.EqualTo("Yash Mentee"));
         Assert.That(profile.Email, Is.EqualTo("mentee@example.com"));
+        Assert.That(profile.ContactNumber, Is.EqualTo("9876543210"));
         Assert.That(profile.Skills.Select(s => s.Name).ToArray(), Is.EquivalentTo(new[] { "Python", "Java" }));
         Assert.That(profile.GetType().GetProperty("PasswordHash"), Is.Null);
+    }
+
+    [Test]
+    public async Task GetProfileAsync_ExistingUserWithoutContactNumber_ReturnsNull()
+    {
+        var mentee = Mentee(10, "Python");
+        mentee.ContactNumber = null;
+        _users.Setup(x => x.GetByIdAsync(10)).ReturnsAsync(mentee);
+
+        var profile = await _service.GetProfileAsync(10);
+
+        Assert.That(profile.ContactNumber, Is.Null);
     }
 
     [TestCase(new int[] { }, typeof(AppValidationException))]
@@ -133,6 +146,7 @@ public class MenteeProfileServiceTests
         FirstName = "Yash",
         LastName = "Mentee",
         Email = "mentee@example.com",
+        ContactNumber = "9876543210",
         Skills = skills,
         Status = UserStatus.Active,
         UserRoles = [new UserRole { Role = new Role { Name = AppStrings.RoleMenteeName } }]

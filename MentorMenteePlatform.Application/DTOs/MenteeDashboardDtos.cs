@@ -14,6 +14,37 @@ public class RecommendedMentorDto
     public string Name { get; set; } = string.Empty;
     public IReadOnlyList<string> Skills { get; set; } = [];
     public int? YearsOfExperience { get; set; }
+    public int Rating { get; set; }
+}
+
+public class MentorDirectoryItemDto
+{
+    public int UserId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public IReadOnlyList<string> Skills { get; set; } = [];
+    public int? YearsOfExperience { get; set; }
+    public int Rating { get; set; }
+    public string RequestState { get; set; } = string.Empty;
+    public bool CanSendRequest { get; set; }
+}
+
+public class CreateMentorshipRequestDto
+{
+    public int MentorUserId { get; set; }
+}
+
+public class MentorshipRequestCreatedDto
+{
+    public int RequestId { get; set; }
+    public string RequestState { get; set; } = string.Empty;
+}
+
+public class NotificationDto
+{
+    public int Id { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public bool IsRead { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
 }
 
 public class UpcomingSessionDto
@@ -31,6 +62,7 @@ public class MenteeProfileDto
     public int UserId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string? ContactNumber { get; set; }
     public IReadOnlyList<SkillDto> Skills { get; set; } = [];
 }
 

@@ -141,6 +141,7 @@ public class AuthApiIntegrationTests
         {
             Name = "New Mentee",
             Email = email,
+            ContactNumber = "9876543210",
             Password = "Password123!",
             Role = AppStrings.RoleMenteeName,
             SkillIds = [_pythonSkillId, _javaSkillId]
@@ -166,6 +167,7 @@ public class AuthApiIntegrationTests
         {
             Name = "Dup User",
             Email = _loginRequest.Email,
+            ContactNumber = "9876543210",
             Password = "Password123!",
             Role = AppStrings.RoleMenteeName,
             SkillIds = [_pythonSkillId]

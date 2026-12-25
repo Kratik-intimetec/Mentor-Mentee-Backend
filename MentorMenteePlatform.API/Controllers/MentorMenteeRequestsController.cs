@@ -34,6 +34,20 @@ public class MentorMenteeRequestsController : ControllerBase
         }
     }
 
+    [HttpPost("{id:int}/reject")]
+    public async Task<IActionResult> Reject(int id)
+    {
+        try
+        {
+            await _dashboardService.RejectMenteeRequestAsync(GetUserId(), id);
+            return NoContent();
+        }
+        catch (AppValidationException ex)
+        {
+            return BadRequest(new LoginErrorResponseDto { Message = ex.Message });
+        }
+    }
+
     private int GetUserId()
     {
         var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);

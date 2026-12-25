@@ -9,6 +9,7 @@ public class User
     public string PasswordHash { get; set; } = string.Empty;
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
+    public string? ContactNumber { get; set; }
     public string Skills { get; set; } = string.Empty;
     public int? YearsOfExperience { get; set; }
     public UserStatus Status { get; set; } = UserStatus.Active;

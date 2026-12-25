@@ -54,7 +54,10 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("MenteeUserId");
+                    b.HasIndex("MenteeUserId", "MentorUserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MenteeRequests_OnePendingPerPair")
+                        .HasFilter("[Status] = 'Pending'");
 
                     b.HasIndex("MentorUserId", "Status", "CreatedAtUtc");
 
@@ -168,6 +171,11 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MenteeUserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Mentorships_OneActiveMentorPerMentee")
+                        .HasFilter("[Status] = 'Active'");
+
                     b.HasIndex("MentorUserId");
 
                     b.HasIndex("MenteeUserId", "Status", "CreatedAtUtc");
@@ -209,6 +217,35 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
                     b.HasIndex("MentorshipId", "StartsAtUtc");
 
                     b.ToTable("MentorshipSessions", (string)null);
+                });
+
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.ToTable("Notifications", (string)null);
                 });
 
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.QuizAttempt", b =>
@@ -332,6 +369,10 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ContactNumber")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -452,6 +493,17 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Mentorship");
+                });
+
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("MentorMenteePlatform.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.QuizAttempt", b =>

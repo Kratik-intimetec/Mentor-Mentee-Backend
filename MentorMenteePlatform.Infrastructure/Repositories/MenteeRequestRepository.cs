@@ -32,13 +32,65 @@ public class MenteeRequestRepository : IMenteeRequestRepository
             .OrderBy(r => r.CreatedAtUtc)
             .ToListAsync();
 
+    public async Task<IReadOnlyList<MenteeRequest>> GetPendingForMenteeAsync(int menteeUserId) =>
+        await _context.MenteeRequests
+            .AsNoTracking()
+            .Where(r =>
+                r.MenteeUserId == menteeUserId
+                && r.Status == MenteeRequestStatus.Pending)
+            .ToListAsync();
+
+    public async Task<MenteeRequest?> GetPendingPairAsync(int menteeUserId, int mentorUserId) =>
+        await _context.MenteeRequests
+            .FirstOrDefaultAsync(r =>
+                r.MenteeUserId == menteeUserId
+                && r.MentorUserId == mentorUserId
+                && r.Status == MenteeRequestStatus.Pending);
+
     public async Task<MenteeRequest?> GetByIdForMentorAsync(int requestId, int mentorUserId) =>
         await _context.MenteeRequests
             .FirstOrDefaultAsync(r => r.Id == requestId && r.MentorUserId == mentorUserId);
 
-    public async Task UpdateAsync(MenteeRequest request)
+    public async Task AddAsync(MenteeRequest request, bool saveChanges = true)
+    {
+        _context.MenteeRequests.Add(request);
+        if (saveChanges)
+        {
+            await _context.SaveChangesAsync();
+        }
+    }
+
+    public async Task UpdateAsync(MenteeRequest request, bool saveChanges = true)
     {
         _context.MenteeRequests.Update(request);
-        await _context.SaveChangesAsync();
+        if (saveChanges)
+        {
+            await _context.SaveChangesAsync();
+        }
     }
+
+    public async Task CancelPendingForMenteeExceptAsync(
+        int menteeUserId,
+        int exceptRequestId,
+        bool saveChanges = true)
+    {
+        var pending = await _context.MenteeRequests
+            .Where(r =>
+                r.MenteeUserId == menteeUserId
+                && r.Status == MenteeRequestStatus.Pending
+                && r.Id != exceptRequestId)
+            .ToListAsync();
+
+        foreach (var request in pending)
+        {
+            request.Status = MenteeRequestStatus.Cancelled;
+        }
+
+        if (saveChanges && pending.Count > 0)
+        {
+            await _context.SaveChangesAsync();
+        }
+    }
+
+    public async Task SaveChangesAsync() => await _context.SaveChangesAsync();
 }

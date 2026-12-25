@@ -74,6 +74,7 @@ public class MenteeDashboardServiceTests
         Assert.That(mentors[0].Name, Is.EqualTo("Ada Lovelace"));
         Assert.That(mentors[0].YearsOfExperience, Is.EqualTo(8));
         Assert.That(mentors[0].Skills, Does.Contain("Python"));
+        Assert.That(mentors[0].Rating, Is.EqualTo(AppStrings.DefaultMentorRating));
     }
 
     [Test]
@@ -88,6 +89,46 @@ public class MenteeDashboardServiceTests
         var mentors = await _service.GetRecommendedMentorsAsync(10);
 
         Assert.That(mentors, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetRecommendedMentorsAsync_OrdersByMatchCountAndLimitsToThree()
+    {
+        _users.Setup(x => x.GetByIdAsync(10)).ReturnsAsync(Mentee(10, "Python, Java"));
+        _users.Setup(x => x.GetActiveMentorsAsync(AppStrings.RoleMentorName)).ReturnsAsync(
+        [
+            Mentor(1, "One", "Match", "Python", 5),
+            Mentor(2, "Two", "Match", "Python, Java", 6),
+            Mentor(3, "Three", "Match", "Java", 7),
+            Mentor(4, "Four", "Match", "  Python ", 8)
+        ]);
+
+        var mentors = await _service.GetRecommendedMentorsAsync(10);
+
+        Assert.That(mentors, Has.Count.EqualTo(3));
+        Assert.That(mentors[0].Name, Is.EqualTo("Two Match"));
+    }
+
+    [Test]
+    public async Task GetRecommendedMentorsAsync_NoMatches_ReturnsOneRandomActiveMentor()
+    {
+        _users.Setup(x => x.GetByIdAsync(10)).ReturnsAsync(Mentee(10, "Rust"));
+        _users.Setup(x => x.GetActiveMentorsAsync(AppStrings.RoleMentorName)).ReturnsAsync(
+        [
+            Mentor(1, "Ada", "Lovelace", "Python", 8),
+            Mentor(2, "Grace", "Hopper", "Go", 6)
+        ]);
+        _service = new MenteeDashboardService(
+            _users.Object,
+            _mentorships.Object,
+            _appStrings,
+            _ => 1);
+
+        var mentors = await _service.GetRecommendedMentorsAsync(10);
+
+        Assert.That(mentors, Has.Count.EqualTo(1));
+        Assert.That(mentors[0].Name, Is.EqualTo("Grace Hopper"));
+        Assert.That(mentors[0].Rating, Is.EqualTo(3));
     }
 
     [Test]

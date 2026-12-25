@@ -26,6 +26,13 @@ public class MentorMenteeRequestDto
     public IReadOnlyList<string> RequestedSkills { get; set; } = [];
 }
 
+public class MentorMenteeDto
+{
+    public int MenteeUserId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public IReadOnlyList<string> Skills { get; set; } = [];
+}
+
 public class MentorPendingFeedbackDto
 {
     public int SessionId { get; set; }
@@ -38,6 +45,7 @@ public class MentorProfileDto
     public int UserId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string? ContactNumber { get; set; }
     public IReadOnlyList<string> Skills { get; set; } = [];
     public int? YearsOfExperience { get; set; }
     public IReadOnlyList<MentorCertificateSummaryDto> Certificates { get; set; } = [];

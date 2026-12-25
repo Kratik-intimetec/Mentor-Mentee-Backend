@@ -234,6 +234,7 @@ public class MentorProfileService : IMentorProfileService
             UserId = mentor.Id,
             Name = SkillOverlap.FormatFullName(mentor.FirstName, mentor.LastName),
             Email = mentor.Email,
+            ContactNumber = mentor.ContactNumber,
             Skills = SkillOverlap.ParseSkillNames(mentor.Skills),
             YearsOfExperience = mentor.YearsOfExperience,
             Certificates = mentor.MentorCertificates

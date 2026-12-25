@@ -44,10 +44,23 @@ public class MentorProfileServiceTests
         var profile = await _service.GetProfileAsync(5);
 
         Assert.That(profile.Email, Is.EqualTo("sarah@example.com"));
+        Assert.That(profile.ContactNumber, Is.EqualTo("9876543210"));
         Assert.That(profile.Certificates, Has.Count.EqualTo(1));
         Assert.That(profile.Certificates[0].FileName, Is.EqualTo("python.pdf"));
         Assert.That(profile.GetType().GetProperty("PasswordHash"), Is.Null);
         Assert.That(profile.Certificates[0].GetType().GetProperty("FilePath"), Is.Null);
+    }
+
+    [Test]
+    public async Task GetProfileAsync_ExistingUserWithoutContactNumber_ReturnsNull()
+    {
+        var mentor = Mentor(5, "Python");
+        mentor.ContactNumber = null;
+        _users.Setup(x => x.GetByIdWithCertificatesAsync(5)).ReturnsAsync(mentor);
+
+        var profile = await _service.GetProfileAsync(5);
+
+        Assert.That(profile.ContactNumber, Is.Null);
     }
 
     [Test]
@@ -175,6 +188,7 @@ public class MentorProfileServiceTests
         FirstName = "Sarah",
         LastName = "Miller",
         Email = "sarah@example.com",
+        ContactNumber = "9876543210",
         Skills = skills,
         YearsOfExperience = 8,
         Status = UserStatus.Active,

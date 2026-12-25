@@ -4,5 +4,6 @@ public enum MenteeRequestStatus
 {
     Pending = 0,
     Accepted = 1,
-    Rejected = 2
+    Cancelled = 2,
+    Rejected = 3
 }

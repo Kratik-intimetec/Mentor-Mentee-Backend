@@ -156,6 +156,44 @@ public class MentorApiIntegrationTests
     }
 
     [Test]
+    public async Task Mentees_WithoutToken_ReturnsUnauthorized()
+    {
+        var response = await _client.GetAsync("/api/mentor/mentees");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task Mentees_WithMenteeToken_ReturnsForbidden()
+    {
+        using var request = AuthorizedGet("/api/mentor/mentees", _menteeToken);
+        var response = await _client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
+    public async Task Mentees_ReturnsOwnActiveMentees()
+    {
+        using var request = AuthorizedGet("/api/mentor/mentees", _mentorToken);
+        var response = await _client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var body = await response.Content.ReadFromJsonAsync<List<MentorMenteeDto>>();
+        Assert.That(body, Is.Not.Null);
+        Assert.That(body!.Any(m => m.Name == "Yash Gupta"), Is.True);
+        Assert.That(body.All(m => m.MenteeUserId > 0), Is.True);
+    }
+
+    [Test]
+    public async Task Mentees_OtherMentor_DoesNotSeeFirstMentorsMentees()
+    {
+        using var request = AuthorizedGet("/api/mentor/mentees", _otherMentorToken);
+        var response = await _client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var body = await response.Content.ReadFromJsonAsync<List<MentorMenteeDto>>();
+        Assert.That(body, Is.Not.Null);
+        Assert.That(body!.Any(m => m.Name == "Yash Gupta"), Is.False);
+    }
+
+    [Test]
     public async Task Accept_OtherMentorsRequest_ReturnsBadRequest()
     {
         using var request = new HttpRequestMessage(
@@ -190,6 +228,11 @@ public class MentorApiIntegrationTests
             && m.MenteeUserId == context.Users.Single(u => u.Email == "mentee2.req@example.com").Id
             && m.Status == MentorshipStatus.Active);
         Assert.That(activeCount, Is.EqualTo(1));
+
+        using var menteesRequest = AuthorizedGet("/api/mentor/mentees", _mentorToken);
+        var menteesResponse = await _client.SendAsync(menteesRequest);
+        var mentees = await menteesResponse.Content.ReadFromJsonAsync<List<MentorMenteeDto>>();
+        Assert.That(mentees!.Any(m => m.Name == "Neha Kapoor"), Is.True);
     }
 
     [Test]

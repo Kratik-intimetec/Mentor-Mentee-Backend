@@ -63,6 +63,8 @@ public class AuthService : IAuthService
 
     public async Task<LoginResponseDto> RegisterAsync(RegisterRequestDto request)
     {
+        EnsureValidContactNumber(request.ContactNumber);
+
         var roleName = NormalizeRole(request.Role);
         var role = await _roleRepository.GetByNameAsync(roleName)
             ?? throw new AppValidationException(_appStrings.InvalidRole);
@@ -98,6 +100,7 @@ public class AuthService : IAuthService
             PasswordHash = _passwordHasher.Hash(request.Password),
             FirstName = firstName,
             LastName = lastName,
+            ContactNumber = request.ContactNumber,
             Skills = MenteeSkillSelection.ToCsv(selectedSkills),
             YearsOfExperience = null,
             Status = UserStatus.Active,
@@ -124,6 +127,7 @@ public class AuthService : IAuthService
             PasswordHash = _passwordHasher.Hash(request.Password),
             FirstName = firstName,
             LastName = lastName,
+            ContactNumber = request.ContactNumber,
             Skills = string.Join(", ", skillNames),
             YearsOfExperience = request.YearsOfExperience,
             Status = UserStatus.PendingQuiz,
@@ -257,6 +261,15 @@ public class AuthService : IAuthService
         }
 
         return uploads;
+    }
+
+    private void EnsureValidContactNumber(string? contactNumber)
+    {
+        var error = ContactNumberValidator.Validate(contactNumber, _appStrings);
+        if (error is not null)
+        {
+            throw new AppValidationException(error);
+        }
     }
 
     private string NormalizeRole(string role)

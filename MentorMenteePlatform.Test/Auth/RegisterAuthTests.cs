@@ -48,11 +48,14 @@ public class RegisterAuthTests
             _pendingStore.Object,
             _appStrings);
 
+    private const string ValidContactNumber = "9876543210";
+
     private static RegisterRequestDto ValidMenteeRequest(params int[] skillIds) =>
         new()
         {
             Name = "Test User",
             Email = "new.user@example.com",
+            ContactNumber = ValidContactNumber,
             Password = "Password123!",
             Role = AppStrings.RoleMenteeName,
             SkillIds = skillIds.ToList()
@@ -66,6 +69,7 @@ public class RegisterAuthTests
         {
             Name = "Mentor Person",
             Email = "mentor@example.com",
+            ContactNumber = ValidContactNumber,
             Password = "Password123!",
             Role = AppStrings.RoleMentorName,
             Skills = skills.ToList(),
@@ -123,11 +127,45 @@ public class RegisterAuthTests
                 It.Is<User>(u =>
                     u.Skills == "Python, Java"
                     && u.PasswordHash == "hashed-password"
+                    && u.ContactNumber == ValidContactNumber
                     && u.YearsOfExperience == null),
                 2,
                 null),
             Times.Once);
         _passwordHasher.Verify(x => x.Hash("Password123!"), Times.Once);
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase(null)]
+    public void RegisterAsync_EmptyContactNumber_ThrowsValidation(string? contactNumber)
+    {
+        var request = ValidMenteeRequest(1);
+        request.ContactNumber = contactNumber!;
+        _skillRepository
+            .Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync([new MenteeSkill { Id = 1, Name = "Python" }]);
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(() => CreateService().RegisterAsync(request));
+        Assert.That(ex!.Message, Is.EqualTo(AppStrings.ContactNumberRequiredMessage));
+    }
+
+    [TestCase("123456789")]
+    [TestCase("12345678901")]
+    [TestCase("abcdefghij")]
+    [TestCase("123 456789")]
+    [TestCase("123-456-7890")]
+    [TestCase("98765@3210")]
+    public void RegisterAsync_InvalidContactNumber_ThrowsValidation(string contactNumber)
+    {
+        var request = ValidMenteeRequest(1);
+        request.ContactNumber = contactNumber;
+        _skillRepository
+            .Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync([new MenteeSkill { Id = 1, Name = "Python" }]);
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(() => CreateService().RegisterAsync(request));
+        Assert.That(ex!.Message, Is.EqualTo(AppStrings.InvalidContactNumberMessage));
     }
 
     [Test]
@@ -159,6 +197,7 @@ public class RegisterAuthTests
             x => x.CreateWithRoleAsync(
                 It.Is<User>(u =>
                     u.Skills == "Python, Kotlin"
+                    && u.ContactNumber == ValidContactNumber
                     && u.YearsOfExperience == 6
                     && u.Status == Domain.Enums.UserStatus.PendingQuiz),
                 1,
@@ -194,6 +233,7 @@ public class RegisterAuthTests
             {
                 Name = "Test User",
                 Email = "a@b.com",
+                ContactNumber = ValidContactNumber,
                 Password = "x",
                 Role = "Admin",
                 SkillIds = [1]

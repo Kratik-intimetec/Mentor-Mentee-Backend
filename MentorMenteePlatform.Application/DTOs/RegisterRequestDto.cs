@@ -12,6 +12,10 @@ public class RegisterRequestDto
     [EmailAddress(ErrorMessage = AppStrings.InvalidEmailMessage)]
     public string Email { get; set; } = string.Empty;
 
+    [Required(ErrorMessage = AppStrings.ContactNumberRequiredMessage)]
+    [RegularExpression(AppStrings.ContactNumberPattern, ErrorMessage = AppStrings.InvalidContactNumberMessage)]
+    public string ContactNumber { get; set; } = string.Empty;
+
     [Required(ErrorMessage = AppStrings.PasswordRequiredMessage)]
     public string Password { get; set; } = string.Empty;
 

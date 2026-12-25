@@ -6,6 +6,8 @@ public interface IAppStrings
     string PasswordRequired { get; }
     string NameRequired { get; }
     string RoleRequired { get; }
+    string ContactNumberRequired { get; }
+    string InvalidContactNumber { get; }
     string InvalidEmail { get; }
     string InvalidCredentials { get; }
     string EmailAlreadyRegistered { get; }
@@ -44,8 +46,19 @@ public interface IAppStrings
     string MenteeRequestNotPending { get; }
     string MentorCertificateNotFound { get; }
     string MentorNewSkillCertificateRequired { get; }
+    string MentorUserIdRequired { get; }
+    string MentorshipRequestDuplicate { get; }
+    string MentorshipAlreadyMatched { get; }
+    string MentorshipRequestTargetInvalid { get; }
+    string MentorshipAcceptConflict { get; }
+    string NotificationNewRequestTemplate { get; }
+    string NotificationRequestAcceptedTemplate { get; }
+    string NotificationRequestRejectedTemplate { get; }
     string RoleMentor { get; }
     string RoleMentee { get; }
     int MinMenteeSkills { get; }
     int MaxMenteeSkills { get; }
+    int ContactNumberDigitCount { get; }
+    int RecommendedMentorsMax { get; }
+    int DefaultMentorStarRating { get; }
 }

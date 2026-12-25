@@ -9,7 +9,10 @@ public sealed class AppStrings : IAppStrings
     public const string PasswordRequiredMessage = "Password is required.";
     public const string NameRequiredMessage = "Full name is required.";
     public const string RoleRequiredMessage = "Role is required.";
+    public const string ContactNumberRequiredMessage = "Contact number is required.";
+    public const string InvalidContactNumberMessage = "Enter a valid 10-digit contact number.";
     public const string InvalidEmailMessage = "Please enter a valid email address.";
+    public const string ContactNumberPattern = @"^\d{10}$";
     public const string InvalidCredentialsMessage = "Invalid email or password.";
     public const string EmailAlreadyRegisteredMessage = "An account with this email already exists.";
     public const string InvalidRoleMessage = "Role must be Mentor or Mentee.";
@@ -51,14 +54,37 @@ public sealed class AppStrings : IAppStrings
     public const string MentorCertificateNotFoundMessage = "Certificate was not found.";
     public const string MentorNewSkillCertificateRequiredMessage =
         "Upload a verified certificate for each newly added skill.";
+    public const string MentorUserIdRequiredMessage = "Mentor is required.";
+    public const string MentorshipRequestDuplicateMessage =
+        "You already have a pending request to this mentor.";
+    public const string MentorshipAlreadyMatchedMessage =
+        "You already have an active mentor.";
+    public const string MentorshipRequestTargetInvalidMessage =
+        "That mentor is not available for requests.";
+    public const string MentorshipAcceptConflictMessage =
+        "This mentee already has an active mentor.";
+    public const string NotificationNewRequestMessage = "{0} sent you a mentorship request.";
+    public const string NotificationRequestAcceptedMessage =
+        "{0} accepted your mentorship request.";
+    public const string NotificationRequestRejectedMessage =
+        "{0} rejected your mentorship request.";
+
+    public const string MentorRequestStateNone = "None";
+    public const string MentorRequestStatePending = "Pending";
+    public const string MentorRequestStateYourMentor = "YourMentor";
 
     public const int MinMenteeSkillCount = 1;
     public const int MaxMenteeSkillCount = 2;
+    public const int ContactNumberLength = 10;
+    public const int RecommendedMentorsLimit = 3;
+    public const int DefaultMentorRating = 3;
 
     public string EmailRequired => EmailRequiredMessage;
     public string PasswordRequired => PasswordRequiredMessage;
     public string NameRequired => NameRequiredMessage;
     public string RoleRequired => RoleRequiredMessage;
+    public string ContactNumberRequired => ContactNumberRequiredMessage;
+    public string InvalidContactNumber => InvalidContactNumberMessage;
     public string InvalidEmail => InvalidEmailMessage;
     public string InvalidCredentials => InvalidCredentialsMessage;
     public string EmailAlreadyRegistered => EmailAlreadyRegisteredMessage;
@@ -97,8 +123,19 @@ public sealed class AppStrings : IAppStrings
     public string MenteeRequestNotPending => MenteeRequestNotPendingMessage;
     public string MentorCertificateNotFound => MentorCertificateNotFoundMessage;
     public string MentorNewSkillCertificateRequired => MentorNewSkillCertificateRequiredMessage;
+    public string MentorUserIdRequired => MentorUserIdRequiredMessage;
+    public string MentorshipRequestDuplicate => MentorshipRequestDuplicateMessage;
+    public string MentorshipAlreadyMatched => MentorshipAlreadyMatchedMessage;
+    public string MentorshipRequestTargetInvalid => MentorshipRequestTargetInvalidMessage;
+    public string MentorshipAcceptConflict => MentorshipAcceptConflictMessage;
+    public string NotificationNewRequestTemplate => NotificationNewRequestMessage;
+    public string NotificationRequestAcceptedTemplate => NotificationRequestAcceptedMessage;
+    public string NotificationRequestRejectedTemplate => NotificationRequestRejectedMessage;
     public string RoleMentor => RoleMentorName;
     public string RoleMentee => RoleMenteeName;
     public int MinMenteeSkills => MinMenteeSkillCount;
     public int MaxMenteeSkills => MaxMenteeSkillCount;
+    public int ContactNumberDigitCount => ContactNumberLength;
+    public int RecommendedMentorsMax => RecommendedMentorsLimit;
+    public int DefaultMentorStarRating => DefaultMentorRating;
 }

@@ -30,6 +30,27 @@ public class MentorControllerTests
     }
 
     [Test]
+    public async Task Mentees_UsesTokenUserId()
+    {
+        var service = new Mock<IMentorDashboardService>();
+        service.Setup(x => x.GetMenteesAsync(42))
+            .ReturnsAsync(
+            [
+                new MentorMenteeDto { MenteeUserId = 20, Name = "Yash Gupta", Skills = ["Python"] }
+            ]);
+
+        var controller = new MentorMenteesController(service.Object)
+        {
+            ControllerContext = CreateContext(42, "Mentor")
+        };
+
+        var result = await controller.GetMentees();
+
+        Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
+        service.Verify(x => x.GetMenteesAsync(42), Times.Once);
+    }
+
+    [Test]
     public async Task AcceptRequest_UsesTokenUserId()
     {
         var service = new Mock<IMentorDashboardService>();
@@ -42,6 +63,21 @@ public class MentorControllerTests
 
         Assert.That(result, Is.InstanceOf<NoContentResult>());
         service.Verify(x => x.AcceptMenteeRequestAsync(42, 9), Times.Once);
+    }
+
+    [Test]
+    public async Task RejectRequest_UsesTokenUserId()
+    {
+        var service = new Mock<IMentorDashboardService>();
+        var controller = new MentorMenteeRequestsController(service.Object)
+        {
+            ControllerContext = CreateContext(42, "Mentor")
+        };
+
+        var result = await controller.Reject(9);
+
+        Assert.That(result, Is.InstanceOf<NoContentResult>());
+        service.Verify(x => x.RejectMenteeRequestAsync(42, 9), Times.Once);
     }
 
     [Test]
