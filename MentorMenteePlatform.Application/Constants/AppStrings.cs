@@ -44,6 +44,13 @@ public sealed class AppStrings : IAppStrings
     public const string QuizFailedMessage = "You did not pass the skill quiz.";
     public const string MenteeNotFoundMessage = "Mentee account was not found.";
     public const string MenteeRoleRequiredMessage = "This action is only available to mentees.";
+    public const string MentorNotFoundMessage = "Mentor account was not found.";
+    public const string MentorRoleRequiredMessage = "This action is only available to mentors.";
+    public const string MenteeRequestNotFoundMessage = "The mentee request was not found.";
+    public const string MenteeRequestNotPendingMessage = "Only pending requests can be accepted.";
+    public const string MentorCertificateNotFoundMessage = "Certificate was not found.";
+    public const string MentorNewSkillCertificateRequiredMessage =
+        "Upload a verified certificate for each newly added skill.";
 
     public const int MinMenteeSkillCount = 1;
     public const int MaxMenteeSkillCount = 2;
@@ -84,6 +91,12 @@ public sealed class AppStrings : IAppStrings
     public string QuizFailMessage => QuizFailedMessage;
     public string MenteeNotFound => MenteeNotFoundMessage;
     public string MenteeRoleRequired => MenteeRoleRequiredMessage;
+    public string MentorNotFound => MentorNotFoundMessage;
+    public string MentorRoleRequired => MentorRoleRequiredMessage;
+    public string MenteeRequestNotFound => MenteeRequestNotFoundMessage;
+    public string MenteeRequestNotPending => MenteeRequestNotPendingMessage;
+    public string MentorCertificateNotFound => MentorCertificateNotFoundMessage;
+    public string MentorNewSkillCertificateRequired => MentorNewSkillCertificateRequiredMessage;
     public string RoleMentor => RoleMentorName;
     public string RoleMentee => RoleMenteeName;
     public int MinMenteeSkills => MinMenteeSkillCount;

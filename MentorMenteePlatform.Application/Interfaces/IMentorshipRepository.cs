@@ -11,4 +11,24 @@ public interface IMentorshipRepository
     Task<IReadOnlyList<MentorshipSession>> GetUpcomingSessionsForMenteeAsync(
         int menteeUserId,
         DateTime utcNow);
+
+    Task<int> CountActiveMentorshipsForMentorAsync(int mentorUserId);
+
+    Task<int> CountSessionsInRangeForMentorAsync(
+        int mentorUserId,
+        DateTime rangeStartUtc,
+        DateTime rangeEndExclusiveUtc);
+
+    Task<IReadOnlyList<MentorshipSession>> GetUpcomingSessionsForMentorAsync(
+        int mentorUserId,
+        DateTime utcNow,
+        int take);
+
+    Task<IReadOnlyList<MentorshipSession>> GetPastSessionsWithoutFeedbackForMentorAsync(
+        int mentorUserId,
+        DateTime utcNow);
+
+    Task<Mentorship?> GetActiveMentorshipAsync(int mentorUserId, int menteeUserId);
+
+    Task<Mentorship> CreateMentorshipAsync(Mentorship mentorship);
 }

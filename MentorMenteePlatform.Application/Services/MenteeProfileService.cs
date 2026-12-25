@@ -61,7 +61,6 @@ public class MenteeProfileService : IMenteeProfileService
             UserId = mentee.Id,
             Name = SkillOverlap.FormatFullName(mentee.FirstName, mentee.LastName),
             Email = mentee.Email,
-            Role = _appStrings.RoleMentee,
             Skills = skills
         };
     }

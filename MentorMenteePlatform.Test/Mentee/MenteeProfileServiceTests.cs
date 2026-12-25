@@ -43,7 +43,6 @@ public class MenteeProfileServiceTests
 
         Assert.That(profile.Name, Is.EqualTo("Yash Mentee"));
         Assert.That(profile.Email, Is.EqualTo("mentee@example.com"));
-        Assert.That(profile.Role, Is.EqualTo(AppStrings.RoleMenteeName));
         Assert.That(profile.Skills.Select(s => s.Name).ToArray(), Is.EquivalentTo(new[] { "Python", "Java" }));
         Assert.That(profile.GetType().GetProperty("PasswordHash"), Is.Null);
     }

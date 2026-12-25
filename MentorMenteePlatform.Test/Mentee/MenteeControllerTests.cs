@@ -39,7 +39,7 @@ public class MenteeControllerTests
     {
         var service = new Mock<IMenteeProfileService>();
         service.Setup(x => x.UpdateSkillsAsync(42, It.IsAny<UpdateMenteeSkillsRequestDto>()))
-            .ReturnsAsync(new MenteeProfileDto { UserId = 42, Name = "Yash", Email = "a@b.com", Role = "Mentee" });
+            .ReturnsAsync(new MenteeProfileDto { UserId = 42, Name = "Yash", Email = "a@b.com" });
 
         var controller = new MenteeProfileController(service.Object)
         {

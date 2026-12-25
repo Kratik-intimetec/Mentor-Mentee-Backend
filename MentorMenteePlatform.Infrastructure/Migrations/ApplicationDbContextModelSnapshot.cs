@@ -22,6 +22,45 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.MenteeRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AcceptedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("MenteeUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MentorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequestedSkills")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MenteeUserId");
+
+                    b.HasIndex("MentorUserId", "Status", "CreatedAtUtc");
+
+                    b.ToTable("MenteeRequests", (string)null);
+                });
+
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.MenteeSkill", b =>
                 {
                     b.Property<int>("Id")
@@ -258,6 +297,33 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
                     b.ToTable("Roles", (string)null);
                 });
 
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.SessionFeedback", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("MentorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MentorUserId");
+
+                    b.HasIndex("SessionId")
+                        .IsUnique();
+
+                    b.ToTable("SessionFeedbacks", (string)null);
+                });
+
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -328,6 +394,25 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
                     b.ToTable("UserRoles", (string)null);
                 });
 
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.MenteeRequest", b =>
+                {
+                    b.HasOne("MentorMenteePlatform.Domain.Entities.User", "Mentee")
+                        .WithMany()
+                        .HasForeignKey("MenteeUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MentorMenteePlatform.Domain.Entities.User", "Mentor")
+                        .WithMany()
+                        .HasForeignKey("MentorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Mentee");
+
+                    b.Navigation("Mentor");
+                });
+
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.MentorCertificate", b =>
                 {
                     b.HasOne("MentorMenteePlatform.Domain.Entities.User", "User")
@@ -389,6 +474,25 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("QuizAttempt");
+                });
+
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.SessionFeedback", b =>
+                {
+                    b.HasOne("MentorMenteePlatform.Domain.Entities.User", "Mentor")
+                        .WithMany()
+                        .HasForeignKey("MentorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MentorMenteePlatform.Domain.Entities.MentorshipSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Mentor");
+
+                    b.Navigation("Session");
                 });
 
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.UserRole", b =>

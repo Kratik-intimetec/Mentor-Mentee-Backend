@@ -22,6 +22,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<QuizQuestion> QuizQuestions => Set<QuizQuestion>();
     public DbSet<Mentorship> Mentorships => Set<Mentorship>();
     public DbSet<MentorshipSession> MentorshipSessions => Set<MentorshipSession>();
+    public DbSet<MenteeRequest> MenteeRequests => Set<MenteeRequest>();
+    public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
 
     public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
 
@@ -192,6 +194,44 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(s => s.MentorshipId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(s => new { s.MentorshipId, s.StartsAtUtc });
+        });
+
+        modelBuilder.Entity<MenteeRequest>(entity =>
+        {
+            entity.ToTable("MenteeRequests");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.RequestedSkills).HasMaxLength(500).IsRequired();
+            entity.Property(r => r.Status)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .IsRequired();
+            entity.Property(r => r.CreatedAtUtc).IsRequired();
+            entity.HasOne(r => r.Mentor)
+                .WithMany()
+                .HasForeignKey(r => r.MentorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.Mentee)
+                .WithMany()
+                .HasForeignKey(r => r.MenteeUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(r => new { r.MentorUserId, r.Status, r.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<SessionFeedback>(entity =>
+        {
+            entity.ToTable("SessionFeedbacks");
+            entity.HasKey(f => f.Id);
+            entity.Property(f => f.CreatedAtUtc).IsRequired();
+            entity.HasOne(f => f.Session)
+                .WithMany()
+                .HasForeignKey(f => f.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(f => f.Mentor)
+                .WithMany()
+                .HasForeignKey(f => f.MentorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(f => f.SessionId).IsUnique();
+            entity.HasIndex(f => f.MentorUserId);
         });
     }
 }

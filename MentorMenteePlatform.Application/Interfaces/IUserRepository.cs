@@ -20,6 +20,10 @@ public interface IUserRepository
 
     Task UpdateAsync(User user);
 
+    Task UpdateMentorSkillsAsync(
+        User user,
+        IReadOnlyList<MentorCertificate> certificatesToRemove);
+
     Task DeleteUserGraphAsync(int userId);
 
     Task<IReadOnlyList<User>> GetExpiredIncompleteMentorsAsync(

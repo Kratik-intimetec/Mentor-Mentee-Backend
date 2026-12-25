@@ -111,6 +111,19 @@ public class UserRepository : IUserRepository
         await _context.SaveChangesAsync();
     }
 
+    public async Task UpdateMentorSkillsAsync(
+        User user,
+        IReadOnlyList<MentorCertificate> certificatesToRemove)
+    {
+        if (certificatesToRemove.Count > 0)
+        {
+            _context.MentorCertificates.RemoveRange(certificatesToRemove);
+        }
+
+        _context.Users.Update(user);
+        await _context.SaveChangesAsync();
+    }
+
     public async Task DeleteUserGraphAsync(int userId)
     {
         IDbContextTransaction? transaction = null;

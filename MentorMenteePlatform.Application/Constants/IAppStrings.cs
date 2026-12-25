@@ -38,6 +38,12 @@ public interface IAppStrings
     string QuizFailMessage { get; }
     string MenteeNotFound { get; }
     string MenteeRoleRequired { get; }
+    string MentorNotFound { get; }
+    string MentorRoleRequired { get; }
+    string MenteeRequestNotFound { get; }
+    string MenteeRequestNotPending { get; }
+    string MentorCertificateNotFound { get; }
+    string MentorNewSkillCertificateRequired { get; }
     string RoleMentor { get; }
     string RoleMentee { get; }
     int MinMenteeSkills { get; }
