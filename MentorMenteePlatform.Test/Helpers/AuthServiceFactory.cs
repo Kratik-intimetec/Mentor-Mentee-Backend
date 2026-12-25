@@ -25,7 +25,9 @@ public static class AuthServiceFactory
             menteeSkillRepository ?? new Mock<IMenteeSkillRepository>().Object,
             pendingCertificateStore ?? new Mock<IPendingCertificateStore>().Object,
             passwordHasher ?? new BcryptPasswordHasher(),
-            new JwtTokenGenerator(Options.Create(TestJwtSettings.Default)),
+            new JwtTokenGenerator(
+                Options.Create(TestJwtSettings.Default),
+                Options.Create(new QuizOptions())),
             appStrings ?? new AppStrings(),
             Options.Create(mentorOptions ?? new MentorOnboardingOptions()));
     }

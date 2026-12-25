@@ -30,6 +30,18 @@ public sealed class AppStrings : IAppStrings
     public const string IncorrectCertificateMessage = "Please upload the correct certificate.";
     public const string CertificateVerificationUnavailableMessage =
         "Verification is unavailable. Please try again.";
+    public const string AccountNotActiveMessage =
+        "Your account is not active. Complete mentor onboarding or contact support.";
+    public const string QuizRequiresPendingStatusMessage =
+        "Finish mentor registration before starting the skill quiz.";
+    public const string QuizCreateFailedMessage = "Unable to create the quiz. Please try again.";
+    public const string QuizIncompleteMessage = "Answer all questions before submitting.";
+    public const string QuizAlreadySubmittedMessage = "This quiz has already been submitted.";
+    public const string QuizNotFoundMessage = "No quiz was found for this account.";
+    public const string QuizDeleteNotAllowedMessage = "Registration can only be closed after a failed quiz.";
+    public const string QuizDeleteFailedMessage = "Could not delete your registration. Please try again.";
+    public const string QuizPassedMessage = "Congratulations! You passed the skill quiz.";
+    public const string QuizFailedMessage = "You did not pass the skill quiz.";
 
     public const int MinMenteeSkillCount = 1;
     public const int MaxMenteeSkillCount = 2;
@@ -58,6 +70,16 @@ public sealed class AppStrings : IAppStrings
     public string CertificateFileTooLarge => CertificateFileTooLargeMessage;
     public string IncorrectCertificate => IncorrectCertificateMessage;
     public string CertificateVerificationUnavailable => CertificateVerificationUnavailableMessage;
+    public string AccountNotActive => AccountNotActiveMessage;
+    public string QuizRequiresPendingStatus => QuizRequiresPendingStatusMessage;
+    public string QuizCreateFailed => QuizCreateFailedMessage;
+    public string QuizIncomplete => QuizIncompleteMessage;
+    public string QuizAlreadySubmitted => QuizAlreadySubmittedMessage;
+    public string QuizNotFound => QuizNotFoundMessage;
+    public string QuizDeleteNotAllowed => QuizDeleteNotAllowedMessage;
+    public string QuizDeleteFailed => QuizDeleteFailedMessage;
+    public string QuizPassMessage => QuizPassedMessage;
+    public string QuizFailMessage => QuizFailedMessage;
     public string RoleMentor => RoleMentorName;
     public string RoleMentee => RoleMenteeName;
     public int MinMenteeSkills => MinMenteeSkillCount;

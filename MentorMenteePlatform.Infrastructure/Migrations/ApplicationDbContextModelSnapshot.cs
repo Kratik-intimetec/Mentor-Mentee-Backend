@@ -105,6 +105,71 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
                     b.ToTable("MentorSkills", (string)null);
                 });
 
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.QuizAttempt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "SubmittedAt");
+
+                    b.ToTable("QuizAttempts", (string)null);
+                });
+
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.QuizQuestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CorrectOption")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Options")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("QuestionText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("QuizAttemptId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SkillName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuizAttemptId");
+
+                    b.ToTable("QuizQuestions", (string)null);
+                });
+
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.Role", b =>
                 {
                     b.Property<int>("Id")
@@ -134,6 +199,9 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -159,6 +227,13 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("Active");
+
                     b.Property<int?>("YearsOfExperience")
                         .HasColumnType("int");
 
@@ -166,6 +241,8 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("Status", "CreatedAtUtc");
 
                     b.ToTable("Users", (string)null);
                 });
@@ -196,6 +273,28 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.QuizAttempt", b =>
+                {
+                    b.HasOne("MentorMenteePlatform.Domain.Entities.User", "User")
+                        .WithMany("QuizAttempts")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.QuizQuestion", b =>
+                {
+                    b.HasOne("MentorMenteePlatform.Domain.Entities.QuizAttempt", "QuizAttempt")
+                        .WithMany("Questions")
+                        .HasForeignKey("QuizAttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("QuizAttempt");
+                });
+
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.UserRole", b =>
                 {
                     b.HasOne("MentorMenteePlatform.Domain.Entities.Role", "Role")
@@ -215,6 +314,11 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.QuizAttempt", b =>
+                {
+                    b.Navigation("Questions");
+                });
+
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.Role", b =>
                 {
                     b.Navigation("UserRoles");
@@ -223,6 +327,8 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
             modelBuilder.Entity("MentorMenteePlatform.Domain.Entities.User", b =>
                 {
                     b.Navigation("MentorCertificates");
+
+                    b.Navigation("QuizAttempts");
 
                     b.Navigation("UserRoles");
                 });

@@ -131,7 +131,7 @@ public class RegisterAuthTests
     }
 
     [Test]
-    public async Task RegisterAsync_MentorWithVerifiedCertificates_Succeeds()
+    public async Task RegisterAsync_MentorWithVerifiedCertificates_ReturnsQuizTokenAndPendingStatus()
     {
         var pythonId = Guid.NewGuid();
         var customId = Guid.NewGuid();
@@ -154,9 +154,13 @@ public class RegisterAuthTests
 
         Assert.That(response.Role, Is.EqualTo(AppStrings.RoleMentorName));
         Assert.That(response.Token, Is.Not.Empty);
+        Assert.That(response.TokenPurpose, Is.EqualTo("quiz"));
         _userRepository.Verify(
             x => x.CreateWithRoleAsync(
-                It.Is<User>(u => u.Skills == "Python, Kotlin" && u.YearsOfExperience == 6),
+                It.Is<User>(u =>
+                    u.Skills == "Python, Kotlin"
+                    && u.YearsOfExperience == 6
+                    && u.Status == Domain.Enums.UserStatus.PendingQuiz),
                 1,
                 It.Is<IReadOnlyList<MentorCertificate>?>(c => c != null && c.Count == 2)),
             Times.Once);

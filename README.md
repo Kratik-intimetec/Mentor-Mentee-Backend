@@ -66,6 +66,9 @@ Development seeding creates **Roles**, **MenteeSkills**, and **MentorSkills**. C
 | `GET` | `/api/skills` | None | Skill catalog for mentee signup |
 | `GET` | `/api/mentor-skills` | None | Skill catalog for mentor signup (UI adds Other) |
 | `POST` | `/api/mentor-certificates/verify` | None (rate limited) | Multipart `file` + `skillName` → `{ uploadId, verified }` |
+| `POST` | `/api/mentor-quiz` | Quiz JWT | Create or return open mentor skill quiz (no correct answers) |
+| `POST` | `/api/mentor-quiz/submit` | Quiz JWT | Score once; pass → Active + access JWT; fail → Failed |
+| `DELETE` | `/api/mentor-quiz/registration` | Quiz JWT | Close after fail: delete user, certs, quiz rows |
 
 ## Tests
 

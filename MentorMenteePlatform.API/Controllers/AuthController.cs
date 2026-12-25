@@ -52,7 +52,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("me")]
-    [Authorize]
+    [Authorize(Policy = "AccessOnly")]
     public ActionResult<UserProfileDto> GetCurrentUser()
     {
         var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);

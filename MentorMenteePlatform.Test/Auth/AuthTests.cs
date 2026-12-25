@@ -59,6 +59,8 @@ public class AuthTests : ServicesTestBase
             FirstName = DataDictionary["FirstName"].ToString()!,
             LastName = DataDictionary["LastName"].ToString()!,
             Skills = string.Empty,
+            Status = Domain.Enums.UserStatus.Active,
+            CreatedAtUtc = DateTime.UtcNow,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(DataDictionary["Password"].ToString()!),
             UserRoles =
             [
@@ -185,6 +187,8 @@ public class AuthTests : ServicesTestBase
             FirstName = DataDictionary["FirstName"].ToString()!,
             LastName = DataDictionary["LastName"].ToString()!,
             Skills = string.Empty,
+            Status = Domain.Enums.UserStatus.Active,
+            CreatedAtUtc = DateTime.UtcNow,
             PasswordHash = passwordHasher.Hash(DataDictionary["Password"].ToString()!)
         };
         context.Users.Add(user);
@@ -219,10 +223,26 @@ public class AuthTests : ServicesTestBase
         Assert.That(response.Success.Email, Is.EqualTo(_userWithValidHash.Email));
         Assert.That(response.Success.FullName, Is.EqualTo(DataDictionary["FullName"].ToString()));
         Assert.That(response.Success.Token, Is.Not.Null.And.Not.Empty);
+        Assert.That(response.Success.TokenPurpose, Is.EqualTo("access"));
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(response.Success.Token);
         Assert.That(jwt.Claims.Any(c => c.Type == ClaimTypes.Email && c.Value == _userWithValidHash.Email), Is.True);
         Assert.That(jwt.Claims.Any(c => c.Type == ClaimTypes.Role && c.Value == AppStrings.RoleMenteeName), Is.True);
+    }
+
+    [TestCase(Domain.Enums.UserStatus.PendingQuiz)]
+    [TestCase(Domain.Enums.UserStatus.Failed)]
+    public async Task AuthService_LoginAsync_NonActiveMentor_IsBlocked(Domain.Enums.UserStatus status)
+    {
+        _userWithValidHash.Status = status;
+        _userRepositoryMock
+            .Setup(x => x.GetByEmailAsync(_loginRequest.Email))
+            .ReturnsAsync(_userWithValidHash);
+
+        var response = await _authService.LoginAsync(_loginRequest);
+
+        Assert.That(response.Success, Is.Null);
+        Assert.That(response.Error!.Message, Is.EqualTo(_appStrings.AccountNotActive));
     }
 
     [Test]

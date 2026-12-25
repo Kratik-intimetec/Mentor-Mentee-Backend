@@ -26,6 +26,16 @@ public interface IAppStrings
     string CertificateFileTooLarge { get; }
     string IncorrectCertificate { get; }
     string CertificateVerificationUnavailable { get; }
+    string AccountNotActive { get; }
+    string QuizRequiresPendingStatus { get; }
+    string QuizCreateFailed { get; }
+    string QuizIncomplete { get; }
+    string QuizAlreadySubmitted { get; }
+    string QuizNotFound { get; }
+    string QuizDeleteNotAllowed { get; }
+    string QuizDeleteFailed { get; }
+    string QuizPassMessage { get; }
+    string QuizFailMessage { get; }
     string RoleMentor { get; }
     string RoleMentee { get; }
     int MinMenteeSkills { get; }

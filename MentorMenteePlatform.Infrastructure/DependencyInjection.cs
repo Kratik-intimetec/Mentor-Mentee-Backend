@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddSingleton<IAppStrings, AppStrings>();
         services.Configure<MentorOnboardingOptions>(configuration.GetSection(MentorOnboardingOptions.SectionName));
         services.Configure<GeminiOptions>(configuration.GetSection(GeminiOptions.SectionName));
+        services.Configure<QuizOptions>(configuration.GetSection(QuizOptions.SectionName));
 
         services.AddDbContext<ApplicationDbContext>((_, options) =>
         {
@@ -37,17 +38,25 @@ public static class DependencyInjection
             var gemini = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GeminiOptions>>().Value;
             client.Timeout = TimeSpan.FromSeconds(Math.Max(1, gemini.TimeoutSeconds));
         });
+        services.AddHttpClient<IQuizGenerator, GeminiQuizGenerator>((sp, client) =>
+        {
+            var gemini = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GeminiOptions>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(Math.Max(1, gemini.TimeoutSeconds));
+        });
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IMenteeSkillRepository, MenteeSkillRepository>();
         services.AddScoped<IMentorSkillRepository, MentorSkillRepository>();
+        services.AddScoped<IQuizRepository, QuizRepository>();
         services.AddScoped<IPasswordHasher, BcryptPasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ISkillService, SkillService>();
         services.AddScoped<IMentorSkillService, MentorSkillService>();
         services.AddScoped<IMentorCertificateService, MentorCertificateService>();
+        services.AddScoped<IMentorQuizService, MentorQuizService>();
+        services.AddHostedService<IncompleteMentorCleanupService>();
 
         return services;
     }

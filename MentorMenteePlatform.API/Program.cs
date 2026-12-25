@@ -4,6 +4,7 @@ using MentorMenteePlatform.Application.Models;
 using MentorMenteePlatform.Infrastructure;
 using MentorMenteePlatform.Infrastructure.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -84,7 +85,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("QuizOnly", policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim(TokenPurposes.ClaimType, TokenPurposes.Quiz));
+
+    options.AddPolicy("AccessOnly", policy =>
+        policy.RequireAuthenticatedUser()
+            .RequireClaim(TokenPurposes.ClaimType, TokenPurposes.Access));
+});
 
 var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
 if (corsOrigins is null or { Length: 0 })

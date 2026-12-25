@@ -1,3 +1,5 @@
+using MentorMenteePlatform.Domain.Enums;
+
 namespace MentorMenteePlatform.Domain.Entities;
 
 public class User
@@ -9,7 +11,10 @@ public class User
     public string LastName { get; set; } = string.Empty;
     public string Skills { get; set; } = string.Empty;
     public int? YearsOfExperience { get; set; }
+    public UserStatus Status { get; set; } = UserStatus.Active;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
     public ICollection<MentorCertificate> MentorCertificates { get; set; } = new List<MentorCertificate>();
+    public ICollection<QuizAttempt> QuizAttempts { get; set; } = new List<QuizAttempt>();
 }

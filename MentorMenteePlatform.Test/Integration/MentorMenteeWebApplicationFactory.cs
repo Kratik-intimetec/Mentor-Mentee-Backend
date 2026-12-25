@@ -13,6 +13,7 @@ public class MentorMenteeWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly string _databaseName = Guid.NewGuid().ToString("N");
     public Mock<ICertificateVerifier> CertificateVerifier { get; } = new();
+    public Mock<IQuizGenerator> QuizGenerator { get; } = new();
 
     public MentorMenteeWebApplicationFactory()
     {
@@ -28,6 +29,10 @@ public class MentorMenteeWebApplicationFactory : WebApplicationFactory<Program>
                 MatchesSkill = true,
                 Reason = "accepted"
             });
+
+        QuizGenerator
+            .Setup(x => x.GenerateAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateValidQuestions());
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -46,6 +51,25 @@ public class MentorMenteeWebApplicationFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<ICertificateVerifier>();
             services.AddSingleton(CertificateVerifier.Object);
+            services.RemoveAll<IQuizGenerator>();
+            services.AddSingleton(QuizGenerator.Object);
         });
+    }
+
+    private static IReadOnlyList<GeneratedQuizQuestion> CreateValidQuestions()
+    {
+        var questions = new List<GeneratedQuizQuestion>();
+        for (var i = 1; i <= 10; i++)
+        {
+            questions.Add(new GeneratedQuizQuestion
+            {
+                SkillName = "Python",
+                QuestionText = $"Generated question {i}?",
+                Options = ["A", "B", "C", "D"],
+                CorrectOption = "A"
+            });
+        }
+
+        return questions;
     }
 }

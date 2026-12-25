@@ -1,5 +1,6 @@
 using MentorMenteePlatform.Application.Common;
 using MentorMenteePlatform.Domain.Entities;
+using MentorMenteePlatform.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace MentorMenteePlatform.Infrastructure.Data;
@@ -17,6 +18,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<MentorSkill> MentorSkills => Set<MentorSkill>();
     public DbSet<MentorCertificate> MentorCertificates => Set<MentorCertificate>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
+    public DbSet<QuizQuestion> QuizQuestions => Set<QuizQuestion>();
 
     public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
 
@@ -61,6 +64,16 @@ public class ApplicationDbContext : DbContext
             entity.Property(u => u.LastName).HasMaxLength(100).IsRequired();
             entity.Property(u => u.Skills).HasMaxLength(500).IsRequired();
             entity.Property(u => u.YearsOfExperience);
+            // Always persist Status on insert. HasDefaultValue + enum 0 (PendingQuiz)
+            // made EF omit the column, so SQL applied Active and broke mentor quiz.
+            entity.Property(u => u.Status)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .HasDefaultValue(UserStatus.Active)
+                .ValueGeneratedNever()
+                .IsRequired();
+            entity.Property(u => u.CreatedAtUtc).IsRequired();
+            entity.HasIndex(u => new { u.Status, u.CreatedAtUtc });
         });
 
         modelBuilder.Entity<Role>(entity =>
@@ -114,6 +127,32 @@ public class ApplicationDbContext : DbContext
                 .WithMany(r => r.UserRoles)
                 .HasForeignKey(ur => ur.RoleId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<QuizAttempt>(entity =>
+        {
+            entity.ToTable("QuizAttempts");
+            entity.HasKey(a => a.Id);
+            entity.Property(a => a.CreatedAt).IsRequired();
+            entity.HasOne(a => a.User)
+                .WithMany(u => u.QuizAttempts)
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(a => new { a.UserId, a.SubmittedAt });
+        });
+
+        modelBuilder.Entity<QuizQuestion>(entity =>
+        {
+            entity.ToTable("QuizQuestions");
+            entity.HasKey(q => q.Id);
+            entity.Property(q => q.SkillName).HasMaxLength(100).IsRequired();
+            entity.Property(q => q.QuestionText).HasMaxLength(1000).IsRequired();
+            entity.Property(q => q.Options).HasMaxLength(2000).IsRequired();
+            entity.Property(q => q.CorrectOption).HasMaxLength(500).IsRequired();
+            entity.HasOne(q => q.QuizAttempt)
+                .WithMany(a => a.Questions)
+                .HasForeignKey(q => q.QuizAttemptId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

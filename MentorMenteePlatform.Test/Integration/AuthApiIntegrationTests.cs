@@ -79,6 +79,8 @@ public class AuthApiIntegrationTests
             FirstName = _data["FirstName"].ToString()!,
             LastName = _data["LastName"].ToString()!,
             Skills = "Python",
+            Status = Domain.Enums.UserStatus.Active,
+            CreatedAtUtc = DateTime.UtcNow,
             PasswordHash = passwordHasher.Hash(_data["Password"].ToString()!)
         };
         context.Users.Add(user);

@@ -5,6 +5,7 @@ using MentorMenteePlatform.Application.Exceptions;
 using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Application.Models;
 using MentorMenteePlatform.Domain.Entities;
+using MentorMenteePlatform.Domain.Enums;
 using Microsoft.Extensions.Options;
 
 namespace MentorMenteePlatform.Application.Services;
@@ -51,8 +52,13 @@ public class AuthService : IAuthService
             return LoginResult.Failed(_appStrings.InvalidCredentials);
         }
 
+        if (user.Status != UserStatus.Active)
+        {
+            return LoginResult.Failed(_appStrings.AccountNotActive);
+        }
+
         var roleName = user.UserRoles.FirstOrDefault()?.Role.Name ?? string.Empty;
-        return LoginResult.Succeeded(BuildAuthResponse(user, roleName));
+        return LoginResult.Succeeded(BuildAuthResponse(user, roleName, TokenPurposes.Access));
     }
 
     public async Task<LoginResponseDto> RegisterAsync(RegisterRequestDto request)
@@ -90,11 +96,13 @@ public class AuthService : IAuthService
             FirstName = firstName,
             LastName = lastName,
             Skills = string.Join(", ", selectedSkills.Select(s => s.Name)),
-            YearsOfExperience = null
+            YearsOfExperience = null,
+            Status = UserStatus.Active,
+            CreatedAtUtc = DateTime.UtcNow
         };
 
         var created = await _userRepository.CreateWithRoleAsync(user, roleId);
-        return BuildAuthResponse(created, _appStrings.RoleMentee);
+        return BuildAuthResponse(created, _appStrings.RoleMentee, TokenPurposes.Access);
     }
 
     private async Task<LoginResponseDto> RegisterMentorAsync(
@@ -114,7 +122,9 @@ public class AuthService : IAuthService
             FirstName = firstName,
             LastName = lastName,
             Skills = string.Join(", ", skillNames),
-            YearsOfExperience = request.YearsOfExperience
+            YearsOfExperience = request.YearsOfExperience,
+            Status = UserStatus.PendingQuiz,
+            CreatedAtUtc = DateTime.UtcNow
         };
 
         var certificates = new List<MentorCertificate>();
@@ -135,7 +145,7 @@ public class AuthService : IAuthService
         try
         {
             var created = await _userRepository.CreateWithRoleAsync(user, roleId, certificates);
-            return BuildAuthResponse(created, _appStrings.RoleMentor);
+            return BuildQuizAuthResponse(created, _appStrings.RoleMentor);
         }
         catch
         {
@@ -289,13 +299,25 @@ public class AuthService : IAuthService
         throw new AppValidationException(_appStrings.InvalidRole);
     }
 
-    private LoginResponseDto BuildAuthResponse(User user, string roleName) =>
+    private LoginResponseDto BuildAuthResponse(User user, string roleName, string tokenPurpose) =>
         new()
         {
             UserId = user.Id,
             Email = user.Email,
             FullName = $"{user.FirstName} {user.LastName}".Trim(),
             Role = roleName,
-            Token = _jwtTokenGenerator.GenerateToken(user, roleName)
+            Token = _jwtTokenGenerator.GenerateToken(user, roleName),
+            TokenPurpose = tokenPurpose
+        };
+
+    private LoginResponseDto BuildQuizAuthResponse(User user, string roleName) =>
+        new()
+        {
+            UserId = user.Id,
+            Email = user.Email,
+            FullName = $"{user.FirstName} {user.LastName}".Trim(),
+            Role = roleName,
+            Token = _jwtTokenGenerator.GenerateQuizToken(user, roleName),
+            TokenPurpose = TokenPurposes.Quiz
         };
 }

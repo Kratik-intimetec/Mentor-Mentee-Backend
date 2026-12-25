@@ -12,13 +12,21 @@ namespace MentorMenteePlatform.Infrastructure.Services;
 public class JwtTokenGenerator : IJwtTokenGenerator
 {
     private readonly JwtSettings _jwtSettings;
+    private readonly QuizOptions _quizOptions;
 
-    public JwtTokenGenerator(IOptions<JwtSettings> jwtOptions)
+    public JwtTokenGenerator(IOptions<JwtSettings> jwtOptions, IOptions<QuizOptions> quizOptions)
     {
         _jwtSettings = jwtOptions.Value;
+        _quizOptions = quizOptions.Value;
     }
 
-    public string GenerateToken(User user, string roleName)
+    public string GenerateToken(User user, string roleName) =>
+        CreateToken(user, roleName, TokenPurposes.Access, _jwtSettings.ExpiryMinutes);
+
+    public string GenerateQuizToken(User user, string roleName) =>
+        CreateToken(user, roleName, TokenPurposes.Quiz, _quizOptions.QuizTokenExpiryMinutes);
+
+    private string CreateToken(User user, string roleName, string tokenPurpose, int expiryMinutes)
     {
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key));
         var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
@@ -27,7 +35,8 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Name, $"{user.FirstName} {user.LastName}".Trim())
+            new(ClaimTypes.Name, $"{user.FirstName} {user.LastName}".Trim()),
+            new(TokenPurposes.ClaimType, tokenPurpose)
         };
 
         if (!string.IsNullOrWhiteSpace(roleName))
@@ -39,7 +48,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             issuer: _jwtSettings.Issuer,
             audience: _jwtSettings.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(_jwtSettings.ExpiryMinutes),
+            expires: DateTime.UtcNow.AddMinutes(Math.Max(1, expiryMinutes)),
             signingCredentials: credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
