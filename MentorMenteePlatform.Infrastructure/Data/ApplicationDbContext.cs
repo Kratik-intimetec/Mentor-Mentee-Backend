@@ -20,6 +20,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
     public DbSet<QuizQuestion> QuizQuestions => Set<QuizQuestion>();
+    public DbSet<Mentorship> Mentorships => Set<Mentorship>();
+    public DbSet<MentorshipSession> MentorshipSessions => Set<MentorshipSession>();
 
     public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
 
@@ -153,6 +155,43 @@ public class ApplicationDbContext : DbContext
                 .WithMany(a => a.Questions)
                 .HasForeignKey(q => q.QuizAttemptId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Mentorship>(entity =>
+        {
+            entity.ToTable("Mentorships");
+            entity.HasKey(m => m.Id);
+            entity.Property(m => m.Status)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .IsRequired();
+            entity.Property(m => m.CreatedAtUtc).IsRequired();
+            entity.HasOne(m => m.Mentee)
+                .WithMany()
+                .HasForeignKey(m => m.MenteeUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(m => m.Mentor)
+                .WithMany()
+                .HasForeignKey(m => m.MentorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(m => new { m.MenteeUserId, m.Status, m.CreatedAtUtc });
+            entity.HasIndex(m => m.MentorUserId);
+        });
+
+        modelBuilder.Entity<MentorshipSession>(entity =>
+        {
+            entity.ToTable("MentorshipSessions");
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Title).HasMaxLength(200).IsRequired();
+            entity.Property(s => s.StartsAtUtc).IsRequired();
+            entity.Property(s => s.DurationMinutes).IsRequired();
+            entity.Property(s => s.MeetingLink).HasMaxLength(1000);
+            entity.Property(s => s.CreatedAtUtc).IsRequired();
+            entity.HasOne(s => s.Mentorship)
+                .WithMany(m => m.Sessions)
+                .HasForeignKey(s => s.MentorshipId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(s => new { s.MentorshipId, s.StartsAtUtc });
         });
     }
 }

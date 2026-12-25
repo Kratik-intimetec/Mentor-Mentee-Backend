@@ -25,4 +25,6 @@ public interface IUserRepository
     Task<IReadOnlyList<User>> GetExpiredIncompleteMentorsAsync(
         DateTime createdBeforeUtc,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<User>> GetActiveMentorsAsync(string mentorRoleName);
 }

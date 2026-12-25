@@ -88,14 +88,17 @@ public class AuthService : IAuthService
         string firstName,
         string lastName)
     {
-        var selectedSkills = await ResolveMenteeSkillsAsync(request.SkillIds);
+        var selectedSkills = await MenteeSkillSelection.ResolveAsync(
+            request.SkillIds,
+            _menteeSkillRepository,
+            _appStrings);
         var user = new User
         {
             Email = request.Email,
             PasswordHash = _passwordHasher.Hash(request.Password),
             FirstName = firstName,
             LastName = lastName,
-            Skills = string.Join(", ", selectedSkills.Select(s => s.Name)),
+            Skills = MenteeSkillSelection.ToCsv(selectedSkills),
             YearsOfExperience = null,
             Status = UserStatus.Active,
             CreatedAtUtc = DateTime.UtcNow
@@ -254,34 +257,6 @@ public class AuthService : IAuthService
         }
 
         return uploads;
-    }
-
-    private async Task<IReadOnlyList<MenteeSkill>> ResolveMenteeSkillsAsync(IReadOnlyList<int> skillIds)
-    {
-        var distinctIds = skillIds.Distinct().ToList();
-
-        if (distinctIds.Count < _appStrings.MinMenteeSkills)
-        {
-            throw new AppValidationException(_appStrings.MenteeSkillsRequired);
-        }
-
-        if (distinctIds.Count > _appStrings.MaxMenteeSkills)
-        {
-            throw new AppValidationException(_appStrings.MenteeSkillsTooMany);
-        }
-
-        if (distinctIds.Count != skillIds.Count)
-        {
-            throw new AppValidationException(_appStrings.DuplicateSkillIds);
-        }
-
-        var skills = await _menteeSkillRepository.GetByIdsAsync(distinctIds);
-        if (skills.Count != distinctIds.Count)
-        {
-            throw new AppValidationException(_appStrings.UnknownSkillIds);
-        }
-
-        return skills;
     }
 
     private string NormalizeRole(string role)

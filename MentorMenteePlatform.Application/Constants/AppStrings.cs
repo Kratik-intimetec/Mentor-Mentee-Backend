@@ -42,6 +42,8 @@ public sealed class AppStrings : IAppStrings
     public const string QuizDeleteFailedMessage = "Could not delete your registration. Please try again.";
     public const string QuizPassedMessage = "Congratulations! You passed the skill quiz.";
     public const string QuizFailedMessage = "You did not pass the skill quiz.";
+    public const string MenteeNotFoundMessage = "Mentee account was not found.";
+    public const string MenteeRoleRequiredMessage = "This action is only available to mentees.";
 
     public const int MinMenteeSkillCount = 1;
     public const int MaxMenteeSkillCount = 2;
@@ -80,6 +82,8 @@ public sealed class AppStrings : IAppStrings
     public string QuizDeleteFailed => QuizDeleteFailedMessage;
     public string QuizPassMessage => QuizPassedMessage;
     public string QuizFailMessage => QuizFailedMessage;
+    public string MenteeNotFound => MenteeNotFoundMessage;
+    public string MenteeRoleRequired => MenteeRoleRequiredMessage;
     public string RoleMentor => RoleMentorName;
     public string RoleMentee => RoleMenteeName;
     public int MinMenteeSkills => MinMenteeSkillCount;

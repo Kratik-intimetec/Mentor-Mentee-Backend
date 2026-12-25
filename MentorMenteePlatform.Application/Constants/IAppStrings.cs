@@ -36,6 +36,8 @@ public interface IAppStrings
     string QuizDeleteFailed { get; }
     string QuizPassMessage { get; }
     string QuizFailMessage { get; }
+    string MenteeNotFound { get; }
+    string MenteeRoleRequired { get; }
     string RoleMentor { get; }
     string RoleMentee { get; }
     int MinMenteeSkills { get; }

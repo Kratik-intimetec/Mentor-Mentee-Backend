@@ -172,4 +172,16 @@ public class UserRepository : IUserRepository
                 && u.CreatedAtUtc < createdBeforeUtc)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<User>> GetActiveMentorsAsync(string mentorRoleName) =>
+        await _context.Users
+            .AsNoTracking()
+            .Include(u => u.UserRoles)
+            .ThenInclude(ur => ur.Role)
+            .Where(u =>
+                u.Status == UserStatus.Active
+                && u.UserRoles.Any(ur => ur.Role.Name == mentorRoleName))
+            .OrderBy(u => u.FirstName)
+            .ThenBy(u => u.LastName)
+            .ToListAsync();
 }

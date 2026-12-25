@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IMenteeSkillRepository, MenteeSkillRepository>();
         services.AddScoped<IMentorSkillRepository, MentorSkillRepository>();
+        services.AddScoped<IMentorshipRepository, MentorshipRepository>();
         services.AddScoped<IQuizRepository, QuizRepository>();
         services.AddScoped<IPasswordHasher, BcryptPasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
@@ -56,6 +57,8 @@ public static class DependencyInjection
         services.AddScoped<IMentorSkillService, MentorSkillService>();
         services.AddScoped<IMentorCertificateService, MentorCertificateService>();
         services.AddScoped<IMentorQuizService, MentorQuizService>();
+        services.AddScoped<IMenteeDashboardService, MenteeDashboardService>();
+        services.AddScoped<IMenteeProfileService, MenteeProfileService>();
         services.AddHostedService<IncompleteMentorCleanupService>();
 
         return services;
