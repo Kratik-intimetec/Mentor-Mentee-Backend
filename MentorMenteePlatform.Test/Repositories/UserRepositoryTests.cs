@@ -25,6 +25,7 @@ public class UserRepositoryTests
             Email = EmailNormalizer.Normalize(canonicalEmail),
             FirstName = "Test",
             LastName = "User",
+            Skills = string.Empty,
             PasswordHash = "hash"
         });
         await context.SaveChangesAsync();
@@ -51,6 +52,7 @@ public class UserRepositoryTests
             Email = "  Foo@Bar.com  ",
             FirstName = "Test",
             LastName = "User",
+            Skills = string.Empty,
             PasswordHash = "hash"
         });
 
@@ -74,6 +76,7 @@ public class UserRepositoryTests
             Email = "  Foo@Bar.com  ",
             FirstName = "Test",
             LastName = "User",
+            Skills = string.Empty,
             PasswordHash = "hash"
         });
 

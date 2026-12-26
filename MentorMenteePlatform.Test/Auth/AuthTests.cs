@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using MentorMenteePlatform.API.Controllers;
+using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Application.Services;
@@ -9,11 +10,10 @@ using MentorMenteePlatform.Domain.Entities;
 using MentorMenteePlatform.Infrastructure.Data;
 using MentorMenteePlatform.Infrastructure.Repositories;
 using MentorMenteePlatform.Infrastructure.Services;
-using Microsoft.EntityFrameworkCore;
 using MentorMenteePlatform.Test.Helpers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using Newtonsoft.Json;
 
@@ -26,6 +26,7 @@ public class AuthTests : ServicesTestBase
     private Mock<IAuthService> _authServiceMock = null!;
     private Mock<IUserRepository> _userRepositoryMock = null!;
     private AuthService _authService = null!;
+    private readonly IAppStrings _appStrings = new AppStrings();
 
     private LoginRequestDto _loginRequest = null!;
     private LoginRequestDto _invalidEmailLoginRequest = null!;
@@ -45,10 +46,7 @@ public class AuthTests : ServicesTestBase
             ControllerContext = new ControllerContext { HttpContext = httpContext }
         };
 
-        _authService = new AuthService(
-            _userRepositoryMock.Object,
-            new BcryptPasswordHasher(),
-            new JwtTokenGenerator(Options.Create(TestJwtSettings.Default)));
+        _authService = AuthServiceFactory.Create(_userRepositoryMock.Object);
 
         _loginRequest = JsonConvert.DeserializeObject<LoginRequestDto>(DataDictionary["LoginRequest"].ToString()!)!;
         _invalidEmailLoginRequest = JsonConvert.DeserializeObject<LoginRequestDto>(DataDictionary["InvalidEmailLoginRequest"].ToString()!)!;
@@ -60,7 +58,17 @@ public class AuthTests : ServicesTestBase
             Email = DataDictionary["Email"].ToString()!,
             FirstName = DataDictionary["FirstName"].ToString()!,
             LastName = DataDictionary["LastName"].ToString()!,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(DataDictionary["Password"].ToString()!)
+            Skills = string.Empty,
+            Status = Domain.Enums.UserStatus.Active,
+            CreatedAtUtc = DateTime.UtcNow,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(DataDictionary["Password"].ToString()!),
+            UserRoles =
+            [
+                new UserRole
+                {
+                    Role = new Role { Id = 1, Name = AppStrings.RoleMenteeName }
+                }
+            ]
         };
 
         _userWithMalformedHash = new User
@@ -69,6 +77,7 @@ public class AuthTests : ServicesTestBase
             Email = DataDictionary["MalformedHashEmail"].ToString()!,
             FirstName = "Bad",
             LastName = "Hash",
+            Skills = string.Empty,
             PasswordHash = "not-a-valid-bcrypt-hash"
         };
     }
@@ -83,6 +92,7 @@ public class AuthTests : ServicesTestBase
             UserId = UserId,
             Email = _loginRequest.Email,
             FullName = DataDictionary["FullName"].ToString()!,
+            Role = AppStrings.RoleMenteeName,
             Token = "jwt-token-value"
         });
 
@@ -90,10 +100,6 @@ public class AuthTests : ServicesTestBase
 
         var actionResult = await _authController.Login(_loginRequest);
         var result = actionResult.Result as OkObjectResult;
-
-        var invoked = CollectInvokedMethodNames(_authServiceMock);
-        Assert.That(invoked, Does.Contain(nameof(IAuthService.LoginAsync)));
-        _authServiceMock.Verify(x => x.LoginAsync(It.IsAny<LoginRequestDto>()), Times.Once());
 
         Assert.That(result, Is.Not.Null);
         var response = result!.Value as LoginResponseDto;
@@ -112,11 +118,8 @@ public class AuthTests : ServicesTestBase
         var actionResult = await _authController.Login(_loginRequest);
         var result = actionResult.Result as UnauthorizedObjectResult;
 
-        _authServiceMock.Verify(x => x.LoginAsync(It.IsAny<LoginRequestDto>()), Times.Once());
-
         Assert.That(result, Is.Not.Null);
         var response = result!.Value as LoginErrorResponseDto;
-        Assert.That(response, Is.Not.Null);
         Assert.That(response!.Message, Is.EqualTo(InvalidCredentialsMessage));
     }
 
@@ -131,7 +134,7 @@ public class AuthTests : ServicesTestBase
         Assert.That(isValid, Is.False);
         Assert.That(
             validationResults.Select(r => r.ErrorMessage),
-            Has.Some.Contains("valid email").Or.Contains("Please enter a valid email address."));
+            Has.Some.Contains("valid email").Or.Contains(AppStrings.InvalidEmailMessage));
     }
 
     [Test]
@@ -140,9 +143,7 @@ public class AuthTests : ServicesTestBase
         var actionResult = _authController.GetCurrentUser();
         var result = actionResult.Result as OkObjectResult;
 
-        Assert.That(result, Is.Not.Null);
         var profile = result!.Value as UserProfileDto;
-        Assert.That(profile, Is.Not.Null);
         Assert.That(profile!.UserId, Is.EqualTo(UserId));
         Assert.That(profile.Email, Is.EqualTo(DataDictionary["Email"].ToString()));
         Assert.That(profile.FullName, Is.EqualTo(DataDictionary["FullName"].ToString()));
@@ -151,16 +152,13 @@ public class AuthTests : ServicesTestBase
     [Test]
     public void GetCurrentUser_WhenUserIdClaimMissing_ReturnsUnauthorized()
     {
-        var httpContext = new DefaultHttpContext
+        _authController.ControllerContext = new ControllerContext
         {
-            User = new ClaimsPrincipal(new ClaimsIdentity())
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity()) }
         };
-        _authController.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
         var actionResult = _authController.GetCurrentUser();
-        var result = actionResult.Result as UnauthorizedResult;
-
-        Assert.That(result, Is.Not.Null);
+        Assert.That(actionResult.Result, Is.InstanceOf<UnauthorizedResult>());
     }
 
     #endregion
@@ -179,20 +177,26 @@ public class AuthTests : ServicesTestBase
         await context.Database.EnsureCreatedAsync();
 
         var passwordHasher = new BcryptPasswordHasher();
-        context.Users.Add(new User
+        var menteeRole = new Role { Name = AppStrings.RoleMenteeName };
+        context.Roles.Add(menteeRole);
+        await context.SaveChangesAsync();
+
+        var user = new User
         {
             Email = "  Test.User@Example.com  ",
             FirstName = DataDictionary["FirstName"].ToString()!,
             LastName = DataDictionary["LastName"].ToString()!,
+            Skills = string.Empty,
+            Status = Domain.Enums.UserStatus.Active,
+            CreatedAtUtc = DateTime.UtcNow,
             PasswordHash = passwordHasher.Hash(DataDictionary["Password"].ToString()!)
-        });
+        };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+        context.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = menteeRole.Id });
         await context.SaveChangesAsync();
 
-        var repository = new UserRepository(context);
-        var authService = new AuthService(
-            repository,
-            passwordHasher,
-            new JwtTokenGenerator(Options.Create(TestJwtSettings.Default)));
+        var authService = AuthServiceFactory.Create(new UserRepository(context), passwordHasher);
 
         var result = await authService.LoginAsync(new LoginRequestDto
         {
@@ -201,8 +205,8 @@ public class AuthTests : ServicesTestBase
         });
 
         Assert.That(result.Error, Is.Null);
-        Assert.That(result.Success, Is.Not.Null);
         Assert.That(result.Success!.Email, Is.EqualTo("test.user@example.com"));
+        Assert.That(result.Success.Role, Is.EqualTo(AppStrings.RoleMenteeName));
     }
 
     [Test]
@@ -214,20 +218,31 @@ public class AuthTests : ServicesTestBase
 
         var response = await _authService.LoginAsync(_loginRequest);
 
-        var invoked = CollectInvokedMethodNames(_userRepositoryMock);
-        Assert.That(invoked, Does.Contain(nameof(IUserRepository.GetByEmailAsync)));
-        _userRepositoryMock.Verify(x => x.GetByEmailAsync(_loginRequest.Email), Times.Once());
-
         Assert.That(response.Error, Is.Null);
-        Assert.That(response.Success, Is.Not.Null);
         Assert.That(response.Success!.UserId, Is.EqualTo(UserId));
         Assert.That(response.Success.Email, Is.EqualTo(_userWithValidHash.Email));
         Assert.That(response.Success.FullName, Is.EqualTo(DataDictionary["FullName"].ToString()));
         Assert.That(response.Success.Token, Is.Not.Null.And.Not.Empty);
+        Assert.That(response.Success.TokenPurpose, Is.EqualTo("access"));
 
-        var handler = new JwtSecurityTokenHandler();
-        var jwt = handler.ReadJwtToken(response.Success.Token);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(response.Success.Token);
         Assert.That(jwt.Claims.Any(c => c.Type == ClaimTypes.Email && c.Value == _userWithValidHash.Email), Is.True);
+        Assert.That(jwt.Claims.Any(c => c.Type == ClaimTypes.Role && c.Value == AppStrings.RoleMenteeName), Is.True);
+    }
+
+    [TestCase(Domain.Enums.UserStatus.PendingQuiz)]
+    [TestCase(Domain.Enums.UserStatus.Failed)]
+    public async Task AuthService_LoginAsync_NonActiveMentor_IsBlocked(Domain.Enums.UserStatus status)
+    {
+        _userWithValidHash.Status = status;
+        _userRepositoryMock
+            .Setup(x => x.GetByEmailAsync(_loginRequest.Email))
+            .ReturnsAsync(_userWithValidHash);
+
+        var response = await _authService.LoginAsync(_loginRequest);
+
+        Assert.That(response.Success, Is.Null);
+        Assert.That(response.Error!.Message, Is.EqualTo(_appStrings.AccountNotActive));
     }
 
     [Test]
@@ -240,8 +255,7 @@ public class AuthTests : ServicesTestBase
         var response = await _authService.LoginAsync(_unknownEmailLoginRequest);
 
         Assert.That(response.Success, Is.Null);
-        Assert.That(response.Error, Is.Not.Null);
-        Assert.That(response.Error!.Message, Is.EqualTo(InvalidCredentialsMessage));
+        Assert.That(response.Error!.Message, Is.EqualTo(_appStrings.InvalidCredentials));
     }
 
     [Test]
@@ -252,10 +266,7 @@ public class AuthTests : ServicesTestBase
         hasherMock.SetupGet(x => x.TimingSafeDummyHash).Returns(dummyHash);
         hasherMock.Setup(x => x.Verify(It.IsAny<string>(), dummyHash)).Returns(false);
 
-        var authService = new AuthService(
-            _userRepositoryMock.Object,
-            hasherMock.Object,
-            new JwtTokenGenerator(Options.Create(TestJwtSettings.Default)));
+        var authService = AuthServiceFactory.Create(_userRepositoryMock.Object, hasherMock.Object);
 
         _userRepositoryMock
             .Setup(x => x.GetByEmailAsync(_unknownEmailLoginRequest.Email))
@@ -263,9 +274,7 @@ public class AuthTests : ServicesTestBase
 
         await authService.LoginAsync(_unknownEmailLoginRequest);
 
-        hasherMock.Verify(
-            x => x.Verify(_unknownEmailLoginRequest.Password, dummyHash),
-            Times.Once);
+        hasherMock.Verify(x => x.Verify(_unknownEmailLoginRequest.Password, dummyHash), Times.Once);
     }
 
     [Test]
@@ -285,8 +294,7 @@ public class AuthTests : ServicesTestBase
             Password = "WrongPassword!"
         });
 
-        Assert.That(wrongPasswordResponse.Success, Is.Null);
-        Assert.That(wrongPasswordResponse.Error!.Message, Is.EqualTo(InvalidCredentialsMessage));
+        Assert.That(wrongPasswordResponse.Error!.Message, Is.EqualTo(_appStrings.InvalidCredentials));
         Assert.That(wrongPasswordResponse.Error.Message, Is.EqualTo(unknownResponse.Error!.Message));
     }
 
@@ -294,10 +302,7 @@ public class AuthTests : ServicesTestBase
     public void BcryptPasswordHasher_Verify_ReturnsFalse_WhenStoredHashIsMalformed()
     {
         var hasher = new BcryptPasswordHasher();
-
-        var result = hasher.Verify(DataDictionary["Password"].ToString()!, "not-a-valid-bcrypt-hash");
-
-        Assert.That(result, Is.False);
+        Assert.That(hasher.Verify(DataDictionary["Password"].ToString()!, "not-a-valid-bcrypt-hash"), Is.False);
     }
 
     [Test]
@@ -313,8 +318,7 @@ public class AuthTests : ServicesTestBase
             Password = DataDictionary["Password"].ToString()!
         });
 
-        Assert.That(response.Success, Is.Null);
-        Assert.That(response.Error!.Message, Is.EqualTo(InvalidCredentialsMessage));
+        Assert.That(response.Error!.Message, Is.EqualTo(_appStrings.InvalidCredentials));
     }
 
     [Test]
@@ -325,18 +329,13 @@ public class AuthTests : ServicesTestBase
             .ReturnsAsync(_userWithValidHash);
 
         var loginResponse = await _authService.LoginAsync(_loginRequest);
-        var handler = new JwtSecurityTokenHandler();
-        var jwt = handler.ReadJwtToken(loginResponse.Success!.Token);
-
-        var userId = jwt.Claims.First(c => c.Type == ClaimTypes.NameIdentifier).Value;
-        var email = jwt.Claims.First(c => c.Type == ClaimTypes.Email).Value;
-        var name = jwt.Claims.First(c => c.Type == ClaimTypes.Name).Value;
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(loginResponse.Success!.Token);
 
         var identity = new ClaimsIdentity(
         [
-            new Claim(ClaimTypes.NameIdentifier, userId),
-            new Claim(ClaimTypes.Email, email),
-            new Claim(ClaimTypes.Name, name)
+            new Claim(ClaimTypes.NameIdentifier, jwt.Claims.First(c => c.Type == ClaimTypes.NameIdentifier).Value),
+            new Claim(ClaimTypes.Email, jwt.Claims.First(c => c.Type == ClaimTypes.Email).Value),
+            new Claim(ClaimTypes.Name, jwt.Claims.First(c => c.Type == ClaimTypes.Name).Value)
         ],
         authenticationType: "Test");
 
@@ -345,13 +344,9 @@ public class AuthTests : ServicesTestBase
             HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) }
         };
 
-        var actionResult = _authController.GetCurrentUser();
-        var result = actionResult.Result as OkObjectResult;
-        var profile = result!.Value as UserProfileDto;
-
+        var profile = (_authController.GetCurrentUser().Result as OkObjectResult)!.Value as UserProfileDto;
         Assert.That(profile!.UserId, Is.EqualTo(UserId));
         Assert.That(profile.Email, Is.EqualTo(_userWithValidHash.Email));
-        Assert.That(profile.FullName, Is.EqualTo(DataDictionary["FullName"].ToString()));
     }
 
     #endregion

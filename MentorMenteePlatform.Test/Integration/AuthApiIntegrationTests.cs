@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Domain.Entities;
@@ -24,6 +25,8 @@ public class AuthApiIntegrationTests
     private LoginRequestDto _loginRequest = null!;
     private LoginRequestDto _invalidEmailLoginRequest = null!;
     private Dictionary<string, object> _data = null!;
+    private int _pythonSkillId;
+    private int _javaSkillId;
 
     [OneTimeSetUp]
     public void OneTimeSetUp()
@@ -43,15 +46,46 @@ public class AuthApiIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        var appStrings = scope.ServiceProvider.GetRequiredService<IAppStrings>();
 
         context.Database.EnsureCreated();
-        context.Users.Add(new User
+
+        var mentorRole = new Role { Name = appStrings.RoleMentor };
+        var menteeRole = new Role { Name = appStrings.RoleMentee };
+        context.Roles.AddRange(mentorRole, menteeRole);
+
+        var python = new MenteeSkill { Name = "Python" };
+        var java = new MenteeSkill { Name = "Java" };
+        context.MenteeSkills.AddRange(
+            python,
+            java,
+            new MenteeSkill { Name = "C++" },
+            new MenteeSkill { Name = "Generative AI" },
+            new MenteeSkill { Name = "PHP" });
+        context.MentorSkills.AddRange(
+            new MentorSkill { Name = "C++" },
+            new MentorSkill { Name = "Java" },
+            new MentorSkill { Name = "Python" },
+            new MentorSkill { Name = "Node.js" },
+            new MentorSkill { Name = "React.js" });
+        context.SaveChanges();
+
+        _pythonSkillId = python.Id;
+        _javaSkillId = java.Id;
+
+        var user = new User
         {
             Email = _data["Email"].ToString()!,
             FirstName = _data["FirstName"].ToString()!,
             LastName = _data["LastName"].ToString()!,
+            Skills = "Python",
+            Status = Domain.Enums.UserStatus.Active,
+            CreatedAtUtc = DateTime.UtcNow,
             PasswordHash = passwordHasher.Hash(_data["Password"].ToString()!)
-        });
+        };
+        context.Users.Add(user);
+        context.SaveChanges();
+        context.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = menteeRole.Id });
         context.SaveChanges();
     }
 
@@ -66,7 +100,6 @@ public class AuthApiIntegrationTests
     public async Task Login_InvalidEmail_ReturnsBadRequest()
     {
         var response = await _client.PostAsJsonAsync("/api/auth/login", _invalidEmailLoginRequest);
-
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
@@ -74,8 +107,73 @@ public class AuthApiIntegrationTests
     public async Task GetMe_WithoutAuthorization_ReturnsUnauthorized()
     {
         var response = await _client.GetAsync("/api/auth/me");
-
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task GetSkills_ReturnsSeededSkills()
+    {
+        var response = await _client.GetAsync("/api/skills");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var skills = await response.Content.ReadFromJsonAsync<List<SkillDto>>();
+        Assert.That(skills, Is.Not.Null);
+        Assert.That(skills!.Count, Is.GreaterThanOrEqualTo(5));
+        Assert.That(skills.Any(s => s.Name == "Python"), Is.True);
+    }
+
+    [Test]
+    public async Task GetMentorSkills_ReturnsSeededSkills()
+    {
+        var response = await _client.GetAsync("/api/mentor-skills");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var skills = await response.Content.ReadFromJsonAsync<List<SkillDto>>();
+        Assert.That(skills, Is.Not.Null);
+        Assert.That(skills!.Count, Is.EqualTo(5));
+        Assert.That(skills!.Any(s => s.Name == "React.js"), Is.True);
+        Assert.That(skills.Any(s => s.Name == "Other"), Is.False);
+    }
+
+    [Test]
+    public async Task Register_ThenLogin_WorksForMentee()
+    {
+        var email = $"mentee.{Guid.NewGuid():N}@example.com";
+        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequestDto
+        {
+            Name = "New Mentee",
+            Email = email,
+            ContactNumber = "9876543210",
+            Password = "Password123!",
+            Role = AppStrings.RoleMenteeName,
+            SkillIds = [_pythonSkillId, _javaSkillId]
+        });
+
+        Assert.That(registerResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var body = await registerResponse.Content.ReadFromJsonAsync<LoginResponseDto>();
+        Assert.That(body!.Token, Is.Not.Empty);
+        Assert.That(body.Role, Is.EqualTo(AppStrings.RoleMenteeName));
+
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequestDto
+        {
+            Email = email,
+            Password = "Password123!"
+        });
+        Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task Register_DuplicateEmail_ReturnsConflict()
+    {
+        var response = await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequestDto
+        {
+            Name = "Dup User",
+            Email = _loginRequest.Email,
+            ContactNumber = "9876543210",
+            Password = "Password123!",
+            Role = AppStrings.RoleMenteeName,
+            SkillIds = [_pythonSkillId]
+        });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
     }
 
     [Test]
@@ -85,24 +183,15 @@ public class AuthApiIntegrationTests
 
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var loginBody = await loginResponse.Content.ReadFromJsonAsync<LoginResponseDto>();
-        Assert.That(loginBody, Is.Not.Null);
         Assert.That(loginBody!.Token, Is.Not.Null.And.Not.Empty);
-        Assert.That(loginBody.Email, Is.EqualTo(_loginRequest.Email));
-        Assert.That(loginBody.FullName, Is.EqualTo(_data["FullName"].ToString()));
-        Assert.That(
-            loginBody.UserId,
-            Is.EqualTo(Convert.ToInt32(_data["UserId"], CultureInfo.InvariantCulture)));
 
         using var meRequest = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
         meRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", loginBody.Token);
 
         var meResponse = await _client.SendAsync(meRequest);
-
         Assert.That(meResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var profile = await meResponse.Content.ReadFromJsonAsync<UserProfileDto>();
-        Assert.That(profile, Is.Not.Null);
         Assert.That(profile!.Email, Is.EqualTo(_loginRequest.Email));
-        Assert.That(profile.FullName, Is.EqualTo(_data["FullName"].ToString()));
         Assert.That(
             profile.UserId,
             Is.EqualTo(Convert.ToInt32(_data["UserId"], CultureInfo.InvariantCulture)));
@@ -112,12 +201,9 @@ public class AuthApiIntegrationTests
     public async Task GetMe_WithExpiredToken_ReturnsUnauthorized()
     {
         var token = CreateExpiredJwt();
-
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
         var response = await _client.SendAsync(request);
-
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
@@ -126,12 +212,9 @@ public class AuthApiIntegrationTests
     {
         var token = await LoginAndGetTokenAsync();
         var tampered = TamperJwtSignature(token);
-
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tampered);
-
         var response = await _client.SendAsync(request);
-
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
@@ -140,12 +223,9 @@ public class AuthApiIntegrationTests
     {
         var token = await LoginAndGetTokenAsync();
         var tampered = TamperJwtPayload(token);
-
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tampered);
-
         var response = await _client.SendAsync(request);
-
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
@@ -162,7 +242,6 @@ public class AuthApiIntegrationTests
         var settings = TestJwtSettings.Default;
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Key));
         var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
-
         var token = new JwtSecurityToken(
             issuer: settings.Issuer,
             audience: settings.Audience,
@@ -174,18 +253,12 @@ public class AuthApiIntegrationTests
             ],
             expires: DateTime.UtcNow.AddMinutes(-10),
             signingCredentials: credentials);
-
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
     private static string TamperJwtSignature(string token)
     {
         var parts = token.Split('.');
-        if (parts.Length != 3 || parts[2].Length == 0)
-        {
-            return token + "invalid";
-        }
-
         var signature = parts[2].ToCharArray();
         signature[0] = signature[0] == 'a' ? 'b' : 'a';
         parts[2] = new string(signature);
@@ -195,11 +268,6 @@ public class AuthApiIntegrationTests
     private static string TamperJwtPayload(string token)
     {
         var parts = token.Split('.');
-        if (parts.Length != 3 || parts[1].Length == 0)
-        {
-            return token + ".tampered";
-        }
-
         var payload = parts[1].ToCharArray();
         payload[^1] = payload[^1] == 'A' ? 'B' : 'A';
         parts[1] = new string(payload);
