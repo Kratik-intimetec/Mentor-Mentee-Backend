@@ -113,33 +113,39 @@ public class MenteeApiIntegrationTests
         context.Mentorships.AddRange(pastMentorship, activeMentorship, otherMentorship);
         context.SaveChanges();
 
-        context.MentorshipSessions.AddRange(
-            new MentorshipSession
+        context.Sessions.AddRange(
+            new Session
             {
-                MentorshipId = activeMentorship.Id,
-                Title = "Future Session",
-                StartsAtUtc = DateTime.UtcNow.AddHours(3),
+                MentorId = matchingMentor.Id,
+                Topic = "Future Session",
+                StartTimeUtc = DateTime.UtcNow.AddHours(3),
                 DurationMinutes = 30,
+                MeetingType = MeetingType.Online,
                 MeetingLink = "https://meet.example/future",
-                CreatedAtUtc = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                Participants = [new SessionParticipant { MenteeId = mentee.Id }]
             },
-            new MentorshipSession
+            new Session
             {
-                MentorshipId = activeMentorship.Id,
-                Title = "Past Session",
-                StartsAtUtc = DateTime.UtcNow.AddHours(-3),
+                MentorId = matchingMentor.Id,
+                Topic = "Past Session",
+                StartTimeUtc = DateTime.UtcNow.AddHours(-3),
                 DurationMinutes = 30,
+                MeetingType = MeetingType.Online,
                 MeetingLink = "https://meet.example/past",
-                CreatedAtUtc = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                Participants = [new SessionParticipant { MenteeId = mentee.Id }]
             },
-            new MentorshipSession
+            new Session
             {
-                MentorshipId = otherMentorship.Id,
-                Title = "Other User Session",
-                StartsAtUtc = DateTime.UtcNow.AddHours(4),
+                MentorId = matchingMentor.Id,
+                Topic = "Other User Session",
+                StartTimeUtc = DateTime.UtcNow.AddHours(4),
                 DurationMinutes = 45,
+                MeetingType = MeetingType.Online,
                 MeetingLink = "https://meet.example/other",
-                CreatedAtUtc = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                Participants = [new SessionParticipant { MenteeId = otherMentee.Id }]
             });
         context.SaveChanges();
 
@@ -239,7 +245,7 @@ public class MenteeApiIntegrationTests
         var mentors = await mentorsResponse.Content.ReadFromJsonAsync<List<RecommendedMentorDto>>();
         // No skill overlap → random Active mentor fallback (exactly one).
         Assert.That(mentors, Has.Count.EqualTo(1));
-        Assert.That(mentors![0].Rating, Is.EqualTo(AppStrings.DefaultMentorRating));
+        Assert.That(mentors![0].Rating, Is.EqualTo((decimal)AppStrings.DefaultMentorRating));
 
         using var restore = new HttpRequestMessage(HttpMethod.Put, "/api/mentee/profile/skills");
         restore.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _menteeToken);

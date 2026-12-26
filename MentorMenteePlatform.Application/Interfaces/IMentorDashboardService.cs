@@ -15,6 +15,4 @@ public interface IMentorDashboardService
     Task AcceptMenteeRequestAsync(int mentorUserId, int requestId);
 
     Task RejectMenteeRequestAsync(int mentorUserId, int requestId);
-
-    Task<IReadOnlyList<MentorPendingFeedbackDto>> GetPendingFeedbackAsync(int mentorUserId);
 }

@@ -14,8 +14,10 @@ public class MentorDashboardServiceTests
     private readonly IAppStrings _appStrings = new AppStrings();
     private Mock<IUserRepository> _users = null!;
     private Mock<IMentorshipRepository> _mentorships = null!;
+    private Mock<ISessionRepository> _sessions = null!;
     private Mock<IMenteeRequestRepository> _requests = null!;
     private Mock<INotificationRepository> _notifications = null!;
+    private Mock<IMentorRatingService> _ratings = null!;
     private MentorDashboardService _service = null!;
 
     [SetUp]
@@ -23,13 +25,19 @@ public class MentorDashboardServiceTests
     {
         _users = new Mock<IUserRepository>();
         _mentorships = new Mock<IMentorshipRepository>();
+        _sessions = new Mock<ISessionRepository>();
         _requests = new Mock<IMenteeRequestRepository>();
         _notifications = new Mock<INotificationRepository>();
+        _ratings = new Mock<IMentorRatingService>();
+        _ratings.Setup(x => x.GetAverageRatingAsync(It.IsAny<int>()))
+            .ReturnsAsync((decimal)AppStrings.DefaultMentorRating);
         _service = new MentorDashboardService(
             _users.Object,
             _mentorships.Object,
+            _sessions.Object,
             _requests.Object,
             _notifications.Object,
+            _ratings.Object,
             _appStrings);
 
         _requests.Setup(x => x.CancelPendingForMenteeExceptAsync(
@@ -45,21 +53,38 @@ public class MentorDashboardServiceTests
     }
 
     [Test]
-    public async Task GetSummaryAsync_Empty_ReturnsZerosAndNullRating()
+    public async Task GetSummaryAsync_Empty_ReturnsZerosAndDefaultRating()
     {
         _users.Setup(x => x.GetByIdAsync(5)).ReturnsAsync(Mentor(5));
         _mentorships.Setup(x => x.CountActiveMentorshipsForMentorAsync(5)).ReturnsAsync(0);
-        _mentorships.Setup(x => x.CountSessionsInRangeForMentorAsync(5, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+        _sessions.Setup(x => x.CountForMentorInRangeAsync(5, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
             .ReturnsAsync(0);
         _requests.Setup(x => x.CountPendingForMentorAsync(5)).ReturnsAsync(0);
+        _ratings.Setup(x => x.GetAverageRatingAsync(5)).ReturnsAsync(3.0m);
 
         var summary = await _service.GetSummaryAsync(5, timeZoneOffsetMinutes: 330);
 
         Assert.That(summary.ActiveMenteeCount, Is.EqualTo(0));
         Assert.That(summary.SessionsThisWeekCount, Is.EqualTo(0));
         Assert.That(summary.PendingRequestCount, Is.EqualTo(0));
-        Assert.That(summary.AverageRating, Is.Null);
+        Assert.That(summary.AverageRating, Is.EqualTo(3.0m));
         Assert.That(summary.Role, Is.EqualTo(AppStrings.RoleMentorName));
+    }
+
+    [Test]
+    public async Task GetSummaryAsync_UsesSharedMentorRatingService()
+    {
+        _users.Setup(x => x.GetByIdAsync(5)).ReturnsAsync(Mentor(5));
+        _mentorships.Setup(x => x.CountActiveMentorshipsForMentorAsync(5)).ReturnsAsync(0);
+        _sessions.Setup(x => x.CountForMentorInRangeAsync(5, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+            .ReturnsAsync(0);
+        _requests.Setup(x => x.CountPendingForMentorAsync(5)).ReturnsAsync(0);
+        _ratings.Setup(x => x.GetAverageRatingAsync(5)).ReturnsAsync(4.5m);
+
+        var summary = await _service.GetSummaryAsync(5, 0);
+
+        Assert.That(summary.AverageRating, Is.EqualTo(4.5m));
+        _ratings.Verify(x => x.GetAverageRatingAsync(5), Times.Once);
     }
 
     [Test]
@@ -70,8 +95,8 @@ public class MentorDashboardServiceTests
         _requests.Setup(x => x.CountPendingForMentorAsync(5)).ReturnsAsync(1);
         DateTime capturedStart = default;
         DateTime capturedEnd = default;
-        _mentorships
-            .Setup(x => x.CountSessionsInRangeForMentorAsync(5, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+        _sessions
+            .Setup(x => x.CountForMentorInRangeAsync(5, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
             .Callback<int, DateTime, DateTime>((_, start, end) =>
             {
                 capturedStart = start;
@@ -88,11 +113,11 @@ public class MentorDashboardServiceTests
     public async Task GetUpcomingSessionsAsync_ReturnsNextThree()
     {
         _users.Setup(x => x.GetByIdAsync(5)).ReturnsAsync(Mentor(5));
-        _mentorships.Setup(x => x.GetUpcomingSessionsForMentorAsync(5, It.IsAny<DateTime>(), 3))
+        _sessions.Setup(x => x.GetUpcomingForMentorAsync(5, It.IsAny<DateTime>()))
             .ReturnsAsync(
             [
-                Session(1, "Yash", "Gupta", DateTime.UtcNow.AddHours(2), "https://meet/1"),
-                Session(2, "Ana", "S", DateTime.UtcNow.AddDays(1), null)
+                ScheduledSession(1, "Yash", "Gupta", DateTime.UtcNow.AddHours(2), "https://meet/1"),
+                ScheduledSession(2, "Ana", "S", DateTime.UtcNow.AddDays(1), null)
             ]);
 
         var sessions = await _service.GetUpcomingSessionsAsync(5);
@@ -287,19 +312,6 @@ public class MentorDashboardServiceTests
     }
 
     [Test]
-    public async Task GetPendingFeedbackAsync_ReturnsPastWithoutFeedback()
-    {
-        _users.Setup(x => x.GetByIdAsync(5)).ReturnsAsync(Mentor(5));
-        _mentorships.Setup(x => x.GetPastSessionsWithoutFeedbackForMentorAsync(5, It.IsAny<DateTime>()))
-            .ReturnsAsync([Session(3, "Yash", "Gupta", DateTime.UtcNow.AddDays(-2), null)]);
-
-        var items = await _service.GetPendingFeedbackAsync(5);
-
-        Assert.That(items, Has.Count.EqualTo(1));
-        Assert.That(items[0].MenteeName, Is.EqualTo("Yash Gupta"));
-    }
-
-    [Test]
     public async Task GetMenteesAsync_ReturnsActiveMentorships()
     {
         _users.Setup(x => x.GetByIdAsync(5)).ReturnsAsync(Mentor(5));
@@ -346,7 +358,7 @@ public class MentorDashboardServiceTests
         UserRoles = [new UserRole { Role = new Role { Name = AppStrings.RoleMentorName } }]
     };
 
-    private static MentorshipSession Session(
+    private static Session ScheduledSession(
         int id,
         string first,
         string last,
@@ -355,12 +367,18 @@ public class MentorDashboardServiceTests
         new()
         {
             Id = id,
-            StartsAtUtc = starts,
+            Topic = "Topic",
+            StartTimeUtc = starts,
             DurationMinutes = 30,
+            MeetingType = MeetingType.Online,
             MeetingLink = link,
-            Mentorship = new Mentorship
-            {
-                Mentee = new User { FirstName = first, LastName = last }
-            }
+            Participants =
+            [
+                new SessionParticipant
+                {
+                    MenteeId = id + 10,
+                    Mentee = new User { FirstName = first, LastName = last, Email = $"{first}@ex.com" }
+                }
+            ]
         };
 }

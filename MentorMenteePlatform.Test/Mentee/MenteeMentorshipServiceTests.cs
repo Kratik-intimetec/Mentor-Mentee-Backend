@@ -17,6 +17,7 @@ public class MenteeMentorshipServiceTests
     private Mock<IMentorshipRepository> _mentorships = null!;
     private Mock<IMenteeRequestRepository> _requests = null!;
     private Mock<INotificationRepository> _notifications = null!;
+    private Mock<IMentorRatingService> _ratings = null!;
     private MenteeMentorshipService _service = null!;
 
     [SetUp]
@@ -26,11 +27,17 @@ public class MenteeMentorshipServiceTests
         _mentorships = new Mock<IMentorshipRepository>();
         _requests = new Mock<IMenteeRequestRepository>();
         _notifications = new Mock<INotificationRepository>();
+        _ratings = new Mock<IMentorRatingService>();
+        _ratings
+            .Setup(x => x.GetAverageRatingsAsync(It.IsAny<IReadOnlyList<int>>()))
+            .ReturnsAsync((IReadOnlyList<int> ids) =>
+                ids.ToDictionary(id => id, _ => (decimal)AppStrings.DefaultMentorRating));
         _service = new MenteeMentorshipService(
             _users.Object,
             _mentorships.Object,
             _requests.Object,
             _notifications.Object,
+            _ratings.Object,
             _appStrings);
 
         _requests.Setup(x => x.SaveChangesAsync()).Returns(Task.CompletedTask);
@@ -56,9 +63,31 @@ public class MenteeMentorshipServiceTests
 
         Assert.That(mentors, Has.Count.EqualTo(1));
         Assert.That(mentors[0].Name, Is.EqualTo("Ada Mentor"));
-        Assert.That(mentors[0].Rating, Is.EqualTo(3));
+        Assert.That(mentors[0].Rating, Is.EqualTo(3.0m));
         Assert.That(mentors[0].CanSendRequest, Is.True);
         Assert.That(mentors[0].RequestState, Is.EqualTo(AppStrings.MentorRequestStateNone));
+        _ratings.Verify(
+            x => x.GetAverageRatingsAsync(It.Is<IReadOnlyList<int>>(ids => ids.SequenceEqual(new[] { 1 }))),
+            Times.Once);
+    }
+
+    [Test]
+    public async Task GetMentorsAsync_UsesSharedRatingServiceValue()
+    {
+        _users.Setup(x => x.GetByIdAsync(10)).ReturnsAsync(Mentee(10, "Python"));
+        _users.Setup(x => x.GetActiveMentorsAsync(AppStrings.RoleMentorName)).ReturnsAsync(
+        [
+            Mentor(1, "Ada", "Python", 8)
+        ]);
+        _mentorships.Setup(x => x.GetLatestActiveForMenteeAsync(10)).ReturnsAsync((Mentorship?)null);
+        _requests.Setup(x => x.GetPendingForMenteeAsync(10)).ReturnsAsync([]);
+        _ratings
+            .Setup(x => x.GetAverageRatingsAsync(It.IsAny<IReadOnlyList<int>>()))
+            .ReturnsAsync(new Dictionary<int, decimal> { [1] = 4.5m });
+
+        var mentors = await _service.GetMentorsAsync(10);
+
+        Assert.That(mentors[0].Rating, Is.EqualTo(4.5m));
     }
 
     [Test]

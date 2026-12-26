@@ -26,6 +26,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<MenteeRequest> MenteeRequests => Set<MenteeRequest>();
     public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<SessionParticipant> SessionParticipants => Set<SessionParticipant>();
+    public DbSet<Feedback> Feedbacks => Set<Feedback>();
 
     public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
 
@@ -257,6 +260,65 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(n => n.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(n => new { n.UserId, n.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<Session>(entity =>
+        {
+            entity.ToTable("Sessions");
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Topic).HasMaxLength(200).IsRequired();
+            entity.Property(s => s.StartTimeUtc).IsRequired();
+            entity.Property(s => s.DurationMinutes).IsRequired();
+            entity.Property(s => s.MeetingType)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .IsRequired();
+            entity.Property(s => s.MeetingLink).HasMaxLength(1000);
+            entity.Property(s => s.CreatedAt).IsRequired();
+            entity.HasOne(s => s.Mentor)
+                .WithMany()
+                .HasForeignKey(s => s.MentorId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(s => new { s.MentorId, s.StartTimeUtc });
+        });
+
+        modelBuilder.Entity<SessionParticipant>(entity =>
+        {
+            entity.ToTable("SessionParticipants");
+            entity.HasKey(p => new { p.SessionId, p.MenteeId });
+            entity.HasOne(p => p.Session)
+                .WithMany(s => s.Participants)
+                .HasForeignKey(p => p.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(p => p.Mentee)
+                .WithMany()
+                .HasForeignKey(p => p.MenteeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(p => p.MenteeId);
+        });
+
+        modelBuilder.Entity<Feedback>(entity =>
+        {
+            entity.ToTable("Feedback");
+            entity.HasKey(f => f.Id);
+            entity.Property(f => f.Comment).HasMaxLength(2000).IsRequired();
+            entity.Property(f => f.Rating).IsRequired();
+            entity.Property(f => f.CreatedAt).IsRequired();
+            entity.HasOne(f => f.Session)
+                .WithMany()
+                .HasForeignKey(f => f.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(f => f.FromUser)
+                .WithMany()
+                .HasForeignKey(f => f.FromUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(f => f.ToUser)
+                .WithMany()
+                .HasForeignKey(f => f.ToUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(f => new { f.FromUserId, f.CreatedAt });
+            entity.HasIndex(f => f.SessionId);
+            entity.HasIndex(f => new { f.SessionId, f.FromUserId, f.ToUserId }).IsUnique();
         });
     }
 }

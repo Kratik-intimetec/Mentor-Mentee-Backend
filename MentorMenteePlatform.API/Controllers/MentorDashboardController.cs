@@ -60,19 +60,6 @@ public class MentorDashboardController : ControllerBase
         }
     }
 
-    [HttpGet("pending-feedback")]
-    public async Task<ActionResult<IReadOnlyList<MentorPendingFeedbackDto>>> GetPendingFeedback()
-    {
-        try
-        {
-            return Ok(await _dashboardService.GetPendingFeedbackAsync(GetUserId()));
-        }
-        catch (AppValidationException ex)
-        {
-            return BadRequest(new LoginErrorResponseDto { Message = ex.Message });
-        }
-    }
-
     private int GetUserId()
     {
         var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);

@@ -15,6 +15,7 @@ public class MenteeMentorshipService : IMenteeMentorshipService
     private readonly IMentorshipRepository _mentorshipRepository;
     private readonly IMenteeRequestRepository _menteeRequestRepository;
     private readonly INotificationRepository _notificationRepository;
+    private readonly IMentorRatingService _mentorRatingService;
     private readonly IAppStrings _appStrings;
 
     public MenteeMentorshipService(
@@ -22,12 +23,14 @@ public class MenteeMentorshipService : IMenteeMentorshipService
         IMentorshipRepository mentorshipRepository,
         IMenteeRequestRepository menteeRequestRepository,
         INotificationRepository notificationRepository,
+        IMentorRatingService mentorRatingService,
         IAppStrings appStrings)
     {
         _userRepository = userRepository;
         _mentorshipRepository = mentorshipRepository;
         _menteeRequestRepository = menteeRequestRepository;
         _notificationRepository = notificationRepository;
+        _mentorRatingService = mentorRatingService;
         _appStrings = appStrings;
     }
 
@@ -53,6 +56,8 @@ public class MenteeMentorshipService : IMenteeMentorshipService
         var pending = await _menteeRequestRepository.GetPendingForMenteeAsync(menteeUserId);
         var pendingMentorIds = pending.Select(r => r.MentorUserId).ToHashSet();
         var hasActiveMentor = activeMentorship is not null;
+        var ratings = await _mentorRatingService.GetAverageRatingsAsync(
+            listed.Select(m => m.Id).ToList());
 
         return listed
             .Select(mentor =>
@@ -71,7 +76,7 @@ public class MenteeMentorshipService : IMenteeMentorshipService
                     Name = SkillOverlap.FormatFullName(mentor.FirstName, mentor.LastName),
                     Skills = SkillOverlap.ParseSkillNames(mentor.Skills),
                     YearsOfExperience = mentor.YearsOfExperience,
-                    Rating = _appStrings.DefaultMentorStarRating,
+                    Rating = ratings[mentor.Id],
                     RequestState = requestState,
                     CanSendRequest = !hasActiveMentor && !isPending && !isYourMentor
                 };

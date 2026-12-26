@@ -49,6 +49,8 @@ public static class DependencyInjection
         services.AddScoped<IMenteeSkillRepository, MenteeSkillRepository>();
         services.AddScoped<IMentorSkillRepository, MentorSkillRepository>();
         services.AddScoped<IMentorshipRepository, MentorshipRepository>();
+        services.AddScoped<ISessionRepository, SessionRepository>();
+        services.AddScoped<IFeedbackRepository, FeedbackRepository>();
         services.AddScoped<IMenteeRequestRepository, MenteeRequestRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IQuizRepository, QuizRepository>();
@@ -62,6 +64,10 @@ public static class DependencyInjection
         services.AddScoped<IMenteeDashboardService, MenteeDashboardService>();
         services.AddScoped<IMenteeProfileService, MenteeProfileService>();
         services.AddScoped<IMentorDashboardService, MentorDashboardService>();
+        services.AddScoped<IMentorSessionService, MentorSessionService>();
+        services.AddScoped<IMenteeSessionService, MenteeSessionService>();
+        services.AddScoped<IFeedbackHistoryService, FeedbackHistoryService>();
+        services.AddScoped<IMentorRatingService, MentorRatingService>();
         services.AddScoped<IMentorProfileService, MentorProfileService>();
         services.AddScoped<IMenteeMentorshipService, MenteeMentorshipService>();
         services.AddScoped<INotificationService, NotificationService>();

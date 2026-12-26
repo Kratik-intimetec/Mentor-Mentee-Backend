@@ -64,23 +64,27 @@ public class MentorApiIntegrationTests
         context.Mentorships.Add(mentorship);
         context.SaveChanges();
 
-        context.MentorshipSessions.AddRange(
-            new MentorshipSession
+        context.Sessions.AddRange(
+            new Session
             {
-                MentorshipId = mentorship.Id,
-                Title = "Future",
-                StartsAtUtc = DateTime.UtcNow.AddHours(5),
+                MentorId = mentor.Id,
+                Topic = "Future",
+                StartTimeUtc = DateTime.UtcNow.AddHours(5),
                 DurationMinutes = 30,
+                MeetingType = MeetingType.Online,
                 MeetingLink = "https://meet.example/m1",
-                CreatedAtUtc = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                Participants = [new SessionParticipant { MenteeId = mentee.Id }]
             },
-            new MentorshipSession
+            new Session
             {
-                MentorshipId = mentorship.Id,
-                Title = "Past",
-                StartsAtUtc = DateTime.UtcNow.AddDays(-3),
+                MentorId = mentor.Id,
+                Topic = "Past",
+                StartTimeUtc = DateTime.UtcNow.AddDays(-3),
                 DurationMinutes = 30,
-                CreatedAtUtc = DateTime.UtcNow
+                MeetingType = MeetingType.Offline,
+                CreatedAt = DateTime.UtcNow,
+                Participants = [new SessionParticipant { MenteeId = mentee.Id }]
             });
 
         var pending = new MenteeRequest
@@ -141,7 +145,7 @@ public class MentorApiIntegrationTests
         Assert.That(body!.Name, Is.EqualTo("Sarah Miller"));
         Assert.That(body.ActiveMenteeCount, Is.GreaterThanOrEqualTo(1));
         Assert.That(body.PendingRequestCount, Is.GreaterThanOrEqualTo(0));
-        Assert.That(body.AverageRating, Is.Null);
+        Assert.That(body.AverageRating, Is.EqualTo(AppStrings.DefaultMentorRating));
     }
 
     [Test]

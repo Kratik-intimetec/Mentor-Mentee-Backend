@@ -54,6 +54,31 @@ public interface IAppStrings
     string NotificationNewRequestTemplate { get; }
     string NotificationRequestAcceptedTemplate { get; }
     string NotificationRequestRejectedTemplate { get; }
+    string NotificationSessionScheduledTemplate { get; }
+    string NotificationSessionRescheduledTemplate { get; }
+    string NotificationFeedbackSubmittedToSenderTemplate { get; }
+    string NotificationFeedbackReceivedTemplate { get; }
+    string SessionNotFound { get; }
+    string SessionTopicRequired { get; }
+    string SessionStartMustBeFuture { get; }
+    string SessionDurationInvalid { get; }
+    string SessionMenteesRequired { get; }
+    string SessionMenteeDuplicate { get; }
+    string SessionMenteeNotAccepted { get; }
+    string SessionOnlineLinkRequired { get; }
+    string SessionOfflineMustNotHaveLink { get; }
+    string SessionTimeConflict { get; }
+    string SessionMeetingTypeInvalid { get; }
+    string FeedbackHistoryEmpty { get; }
+    string FeedbackSessionNotEnded { get; }
+    string FeedbackRatingInvalid { get; }
+    string FeedbackCommentRequired { get; }
+    string FeedbackCommentTooLong { get; }
+    string FeedbackAlreadySubmitted { get; }
+    string FeedbackNotParticipant { get; }
+    string FeedbackTargetInvalid { get; }
+    int FeedbackCommentMaxChars { get; }
+    int DefaultSessionDuration { get; }
     string RoleMentor { get; }
     string RoleMentee { get; }
     int MinMenteeSkills { get; }

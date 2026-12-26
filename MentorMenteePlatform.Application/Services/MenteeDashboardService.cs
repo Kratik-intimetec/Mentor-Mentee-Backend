@@ -11,25 +11,39 @@ public class MenteeDashboardService : IMenteeDashboardService
 {
     private readonly IUserRepository _userRepository;
     private readonly IMentorshipRepository _mentorshipRepository;
+    private readonly ISessionRepository _sessionRepository;
+    private readonly IMentorRatingService _mentorRatingService;
     private readonly IAppStrings _appStrings;
     private readonly Func<int, int> _pickRandomIndex;
 
     public MenteeDashboardService(
         IUserRepository userRepository,
         IMentorshipRepository mentorshipRepository,
+        ISessionRepository sessionRepository,
+        IMentorRatingService mentorRatingService,
         IAppStrings appStrings)
-        : this(userRepository, mentorshipRepository, appStrings, count => Random.Shared.Next(count))
+        : this(
+            userRepository,
+            mentorshipRepository,
+            sessionRepository,
+            mentorRatingService,
+            appStrings,
+            count => Random.Shared.Next(count))
     {
     }
 
     public MenteeDashboardService(
         IUserRepository userRepository,
         IMentorshipRepository mentorshipRepository,
+        ISessionRepository sessionRepository,
+        IMentorRatingService mentorRatingService,
         IAppStrings appStrings,
         Func<int, int> pickRandomIndex)
     {
         _userRepository = userRepository;
         _mentorshipRepository = mentorshipRepository;
+        _sessionRepository = sessionRepository;
+        _mentorRatingService = mentorRatingService;
         _appStrings = appStrings;
         _pickRandomIndex = pickRandomIndex;
     }
@@ -38,7 +52,8 @@ public class MenteeDashboardService : IMenteeDashboardService
     {
         var mentee = await RequireMenteeAsync(menteeUserId);
         var utcNow = DateTime.UtcNow;
-        var upcomingCount = await _mentorshipRepository.CountUpcomingSessionsForMenteeAsync(menteeUserId, utcNow);
+        var upcomingCount = (await _sessionRepository.GetUpcomingForMenteeAsync(menteeUserId, utcNow, null))
+            .Count;
         var activeMentorship = await _mentorshipRepository.GetLatestActiveForMenteeAsync(menteeUserId);
 
         string? currentMentorName = null;
@@ -65,7 +80,7 @@ public class MenteeDashboardService : IMenteeDashboardService
             .Where(mentor => mentor.Id != menteeUserId)
             .ToList();
 
-        var rankedMatches = mentors
+        var rankedMentors = mentors
             .Select(mentor => new
             {
                 Mentor = mentor,
@@ -76,12 +91,12 @@ public class MenteeDashboardService : IMenteeDashboardService
             .ThenBy(item => item.Mentor.FirstName)
             .ThenBy(item => item.Mentor.LastName)
             .Take(_appStrings.RecommendedMentorsMax)
-            .Select(item => MapRecommended(item.Mentor))
+            .Select(item => item.Mentor)
             .ToList();
 
-        if (rankedMatches.Count > 0)
+        if (rankedMentors.Count > 0)
         {
-            return rankedMatches;
+            return await MapRecommendedAsync(rankedMentors);
         }
 
         if (mentors.Count == 0)
@@ -90,42 +105,52 @@ public class MenteeDashboardService : IMenteeDashboardService
         }
 
         var randomMentor = mentors[_pickRandomIndex(mentors.Count)];
-        return [MapRecommended(randomMentor)];
+        return await MapRecommendedAsync([randomMentor]);
     }
 
     public async Task<IReadOnlyList<UpcomingSessionDto>> GetUpcomingSessionsAsync(int menteeUserId)
     {
         await RequireMenteeAsync(menteeUserId);
-        var sessions = await _mentorshipRepository.GetUpcomingSessionsForMenteeAsync(
+        var sessions = await _sessionRepository.GetUpcomingForMenteeAsync(
             menteeUserId,
-            DateTime.UtcNow);
+            DateTime.UtcNow,
+            take: 1);
 
         return sessions
             .Select(session => new UpcomingSessionDto
             {
                 Id = session.Id,
-                Title = session.Title,
-                StartsAtUtc = session.StartsAtUtc,
+                Title = session.Topic,
+                StartsAtUtc = session.StartTimeUtc,
                 DurationMinutes = session.DurationMinutes,
                 MentorName = SkillOverlap.FormatFullName(
-                    session.Mentorship.Mentor.FirstName,
-                    session.Mentorship.Mentor.LastName),
+                    session.Mentor.FirstName,
+                    session.Mentor.LastName),
                 MeetingLink = string.IsNullOrWhiteSpace(session.MeetingLink)
                     ? null
-                    : session.MeetingLink.Trim()
+                    : session.MeetingLink.Trim(),
+                MeetingType = session.MeetingType.ToString()
             })
             .ToList();
     }
 
-    private RecommendedMentorDto MapRecommended(User mentor) =>
-        new()
-        {
-            UserId = mentor.Id,
-            Name = SkillOverlap.FormatFullName(mentor.FirstName, mentor.LastName),
-            Skills = SkillOverlap.ParseSkillNames(mentor.Skills),
-            YearsOfExperience = mentor.YearsOfExperience,
-            Rating = _appStrings.DefaultMentorStarRating
-        };
+    private async Task<IReadOnlyList<RecommendedMentorDto>> MapRecommendedAsync(
+        IReadOnlyList<User> mentors)
+    {
+        var ratings = await _mentorRatingService.GetAverageRatingsAsync(
+            mentors.Select(m => m.Id).ToList());
+
+        return mentors
+            .Select(mentor => new RecommendedMentorDto
+            {
+                UserId = mentor.Id,
+                Name = SkillOverlap.FormatFullName(mentor.FirstName, mentor.LastName),
+                Skills = SkillOverlap.ParseSkillNames(mentor.Skills),
+                YearsOfExperience = mentor.YearsOfExperience,
+                Rating = ratings[mentor.Id]
+            })
+            .ToList();
+    }
 
     private async Task<User> RequireMenteeAsync(int menteeUserId)
     {

@@ -68,6 +68,51 @@ public sealed class AppStrings : IAppStrings
         "{0} accepted your mentorship request.";
     public const string NotificationRequestRejectedMessage =
         "{0} rejected your mentorship request.";
+    public const string NotificationSessionScheduledMessage =
+        "{0} scheduled a session: {1}.";
+    public const string NotificationSessionRescheduledMessage =
+        "{0} rescheduled a session: {1}.";
+    public const string NotificationFeedbackSubmittedToSenderMessage =
+        "Your feedback for {0} was submitted successfully. Meeting ID: {1}.";
+    public const string NotificationFeedbackReceivedMessage =
+        "{0} has submitted feedback for you. Meeting ID: {1}.";
+    public const string SessionNotFoundMessage = "Session not found.";
+    public const string SessionTopicRequiredMessage = "Meeting topic is required.";
+    public const string SessionStartMustBeFutureMessage =
+        "Start time must be in the future.";
+    public const string SessionDurationInvalidMessage =
+        "Duration must be greater than zero.";
+    public const string SessionMenteesRequiredMessage =
+        "Select at least one mentee.";
+    public const string SessionMenteeDuplicateMessage =
+        "Mentee selections must be unique.";
+    public const string SessionMenteeNotAcceptedMessage =
+        "Each mentee must be one of your accepted mentees.";
+    public const string SessionOnlineLinkRequiredMessage =
+        "A valid https meeting link is required for online sessions.";
+    public const string SessionOfflineMustNotHaveLinkMessage =
+        "Offline sessions cannot include a meeting link.";
+    public const string SessionTimeConflictMessage =
+        "You have another session in this time slot. Please select a different time.";
+    public const string SessionMeetingTypeInvalidMessage =
+        "Meeting type must be Online or Offline.";
+    public const string FeedbackHistoryEmptyMessage = "No feedback received yet";
+    public const string FeedbackSessionNotEndedMessage =
+        "Feedback can only be submitted after the session has ended.";
+    public const string FeedbackRatingInvalidMessage = "Rating must be between 1 and 5.";
+    public const string FeedbackCommentRequiredMessage = "Comment is required.";
+    public const string FeedbackCommentTooLongMessage =
+        "Comment must be 500 characters or fewer.";
+    public const string FeedbackAlreadySubmittedMessage =
+        "Feedback for this session has already been submitted.";
+    public const string FeedbackNotParticipantMessage =
+        "You can only submit feedback for sessions you participated in.";
+    public const string FeedbackTargetInvalidMessage =
+        "The selected mentee was not part of this session.";
+    public const int FeedbackCommentMaxLength = 500;
+    public const int FeedbackRatingMin = 1;
+    public const int FeedbackRatingMax = 5;
+    public const int DefaultSessionDurationMinutes = 30;
 
     public const string MentorRequestStateNone = "None";
     public const string MentorRequestStatePending = "Pending";
@@ -131,6 +176,32 @@ public sealed class AppStrings : IAppStrings
     public string NotificationNewRequestTemplate => NotificationNewRequestMessage;
     public string NotificationRequestAcceptedTemplate => NotificationRequestAcceptedMessage;
     public string NotificationRequestRejectedTemplate => NotificationRequestRejectedMessage;
+    public string NotificationSessionScheduledTemplate => NotificationSessionScheduledMessage;
+    public string NotificationSessionRescheduledTemplate => NotificationSessionRescheduledMessage;
+    public string NotificationFeedbackSubmittedToSenderTemplate =>
+        NotificationFeedbackSubmittedToSenderMessage;
+    public string NotificationFeedbackReceivedTemplate => NotificationFeedbackReceivedMessage;
+    public string SessionNotFound => SessionNotFoundMessage;
+    public string SessionTopicRequired => SessionTopicRequiredMessage;
+    public string SessionStartMustBeFuture => SessionStartMustBeFutureMessage;
+    public string SessionDurationInvalid => SessionDurationInvalidMessage;
+    public string SessionMenteesRequired => SessionMenteesRequiredMessage;
+    public string SessionMenteeDuplicate => SessionMenteeDuplicateMessage;
+    public string SessionMenteeNotAccepted => SessionMenteeNotAcceptedMessage;
+    public string SessionOnlineLinkRequired => SessionOnlineLinkRequiredMessage;
+    public string SessionOfflineMustNotHaveLink => SessionOfflineMustNotHaveLinkMessage;
+    public string SessionTimeConflict => SessionTimeConflictMessage;
+    public string SessionMeetingTypeInvalid => SessionMeetingTypeInvalidMessage;
+    public string FeedbackHistoryEmpty => FeedbackHistoryEmptyMessage;
+    public string FeedbackSessionNotEnded => FeedbackSessionNotEndedMessage;
+    public string FeedbackRatingInvalid => FeedbackRatingInvalidMessage;
+    public string FeedbackCommentRequired => FeedbackCommentRequiredMessage;
+    public string FeedbackCommentTooLong => FeedbackCommentTooLongMessage;
+    public string FeedbackAlreadySubmitted => FeedbackAlreadySubmittedMessage;
+    public string FeedbackNotParticipant => FeedbackNotParticipantMessage;
+    public string FeedbackTargetInvalid => FeedbackTargetInvalidMessage;
+    public int FeedbackCommentMaxChars => FeedbackCommentMaxLength;
+    public int DefaultSessionDuration => DefaultSessionDurationMinutes;
     public string RoleMentor => RoleMentorName;
     public string RoleMentee => RoleMenteeName;
     public int MinMenteeSkills => MinMenteeSkillCount;

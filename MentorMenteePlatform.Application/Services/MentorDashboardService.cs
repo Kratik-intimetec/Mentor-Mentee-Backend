@@ -15,21 +15,27 @@ public class MentorDashboardService : IMentorDashboardService
 
     private readonly IUserRepository _userRepository;
     private readonly IMentorshipRepository _mentorshipRepository;
+    private readonly ISessionRepository _sessionRepository;
     private readonly IMenteeRequestRepository _menteeRequestRepository;
     private readonly INotificationRepository _notificationRepository;
+    private readonly IMentorRatingService _mentorRatingService;
     private readonly IAppStrings _appStrings;
 
     public MentorDashboardService(
         IUserRepository userRepository,
         IMentorshipRepository mentorshipRepository,
+        ISessionRepository sessionRepository,
         IMenteeRequestRepository menteeRequestRepository,
         INotificationRepository notificationRepository,
+        IMentorRatingService mentorRatingService,
         IAppStrings appStrings)
     {
         _userRepository = userRepository;
         _mentorshipRepository = mentorshipRepository;
+        _sessionRepository = sessionRepository;
         _menteeRequestRepository = menteeRequestRepository;
         _notificationRepository = notificationRepository;
+        _mentorRatingService = mentorRatingService;
         _appStrings = appStrings;
     }
 
@@ -46,32 +52,34 @@ public class MentorDashboardService : IMentorDashboardService
             Name = SkillOverlap.FormatFullName(mentor.FirstName, mentor.LastName),
             Role = _appStrings.RoleMentor,
             ActiveMenteeCount = await _mentorshipRepository.CountActiveMentorshipsForMentorAsync(mentorUserId),
-            SessionsThisWeekCount = await _mentorshipRepository.CountSessionsInRangeForMentorAsync(
+            SessionsThisWeekCount = await _sessionRepository.CountForMentorInRangeAsync(
                 mentorUserId,
                 weekStart,
                 weekEnd),
             PendingRequestCount = await _menteeRequestRepository.CountPendingForMentorAsync(mentorUserId),
-            AverageRating = null
+            AverageRating = await _mentorRatingService.GetAverageRatingAsync(mentorUserId)
         };
     }
 
     public async Task<IReadOnlyList<MentorUpcomingSessionDto>> GetUpcomingSessionsAsync(int mentorUserId)
     {
         await RequireMentorAsync(mentorUserId);
-        var sessions = await _mentorshipRepository.GetUpcomingSessionsForMentorAsync(
-            mentorUserId,
-            DateTime.UtcNow,
-            UpcomingSessionsLimit);
+        var sessions = (await _sessionRepository.GetUpcomingForMentorAsync(mentorUserId, DateTime.UtcNow))
+            .Take(UpcomingSessionsLimit)
+            .ToList();
 
         return sessions
             .Select(session => new MentorUpcomingSessionDto
             {
                 Id = session.Id,
-                MenteeName = SkillOverlap.FormatFullName(
-                    session.Mentorship.Mentee.FirstName,
-                    session.Mentorship.Mentee.LastName),
-                StartsAtUtc = session.StartsAtUtc,
+                Topic = session.Topic,
+                MenteeName = string.Join(
+                    ", ",
+                    session.Participants
+                        .Select(p => SkillOverlap.FormatFullName(p.Mentee.FirstName, p.Mentee.LastName))),
+                StartsAtUtc = session.StartTimeUtc,
                 DurationMinutes = session.DurationMinutes,
+                MeetingType = session.MeetingType.ToString(),
                 MeetingLink = string.IsNullOrWhiteSpace(session.MeetingLink)
                     ? null
                     : session.MeetingLink.Trim()
@@ -108,6 +116,7 @@ public class MentorDashboardService : IMentorDashboardService
                 Name = SkillOverlap.FormatFullName(
                     mentorship.Mentee.FirstName,
                     mentorship.Mentee.LastName),
+                Email = mentorship.Mentee.Email,
                 Skills = SkillOverlap.ParseSkillNames(mentorship.Mentee.Skills)
             })
             .ToList();
@@ -213,25 +222,6 @@ public class MentorDashboardService : IMentorDashboardService
             saveChanges: false);
 
         await _menteeRequestRepository.SaveChangesAsync();
-    }
-
-    public async Task<IReadOnlyList<MentorPendingFeedbackDto>> GetPendingFeedbackAsync(int mentorUserId)
-    {
-        await RequireMentorAsync(mentorUserId);
-        var sessions = await _mentorshipRepository.GetPastSessionsWithoutFeedbackForMentorAsync(
-            mentorUserId,
-            DateTime.UtcNow);
-
-        return sessions
-            .Select(session => new MentorPendingFeedbackDto
-            {
-                SessionId = session.Id,
-                MenteeName = SkillOverlap.FormatFullName(
-                    session.Mentorship.Mentee.FirstName,
-                    session.Mentorship.Mentee.LastName),
-                SessionStartsAtUtc = session.StartsAtUtc
-            })
-            .ToList();
     }
 
     private async Task<User> RequireMentorAsync(int mentorUserId)

@@ -14,6 +14,8 @@ public class MenteeDashboardServiceTests
     private readonly IAppStrings _appStrings = new AppStrings();
     private Mock<IUserRepository> _users = null!;
     private Mock<IMentorshipRepository> _mentorships = null!;
+    private Mock<ISessionRepository> _sessions = null!;
+    private Mock<IMentorRatingService> _ratings = null!;
     private MenteeDashboardService _service = null!;
 
     [SetUp]
@@ -21,15 +23,26 @@ public class MenteeDashboardServiceTests
     {
         _users = new Mock<IUserRepository>();
         _mentorships = new Mock<IMentorshipRepository>();
-        _service = new MenteeDashboardService(_users.Object, _mentorships.Object, _appStrings);
+        _sessions = new Mock<ISessionRepository>();
+        _ratings = new Mock<IMentorRatingService>();
+        _ratings
+            .Setup(x => x.GetAverageRatingsAsync(It.IsAny<IReadOnlyList<int>>()))
+            .ReturnsAsync((IReadOnlyList<int> ids) =>
+                ids.ToDictionary(id => id, _ => (decimal)AppStrings.DefaultMentorRating));
+        _service = new MenteeDashboardService(
+            _users.Object,
+            _mentorships.Object,
+            _sessions.Object,
+            _ratings.Object,
+            _appStrings);
     }
 
     [Test]
     public async Task GetSummaryAsync_EmptyState_ReturnsZeroAndNullMentor()
     {
         _users.Setup(x => x.GetByIdAsync(10)).ReturnsAsync(Mentee(10, "Python"));
-        _mentorships.Setup(x => x.CountUpcomingSessionsForMenteeAsync(10, It.IsAny<DateTime>()))
-            .ReturnsAsync(0);
+        _sessions.Setup(x => x.GetUpcomingForMenteeAsync(10, It.IsAny<DateTime>(), null))
+            .ReturnsAsync([]);
         _mentorships.Setup(x => x.GetLatestActiveForMenteeAsync(10)).ReturnsAsync((Mentorship?)null);
 
         var summary = await _service.GetSummaryAsync(10);
@@ -44,8 +57,12 @@ public class MenteeDashboardServiceTests
     public async Task GetSummaryAsync_Populated_ReturnsCountAndLatestActiveMentor()
     {
         _users.Setup(x => x.GetByIdAsync(10)).ReturnsAsync(Mentee(10, "Python"));
-        _mentorships.Setup(x => x.CountUpcomingSessionsForMenteeAsync(10, It.IsAny<DateTime>()))
-            .ReturnsAsync(2);
+        _sessions.Setup(x => x.GetUpcomingForMenteeAsync(10, It.IsAny<DateTime>(), null))
+            .ReturnsAsync(
+            [
+                new Session { Id = 1 },
+                new Session { Id = 2 }
+            ]);
         _mentorships.Setup(x => x.GetLatestActiveForMenteeAsync(10)).ReturnsAsync(new Mentorship
         {
             Mentor = new User { FirstName = "Sarah", LastName = "Miller" }
@@ -74,7 +91,27 @@ public class MenteeDashboardServiceTests
         Assert.That(mentors[0].Name, Is.EqualTo("Ada Lovelace"));
         Assert.That(mentors[0].YearsOfExperience, Is.EqualTo(8));
         Assert.That(mentors[0].Skills, Does.Contain("Python"));
-        Assert.That(mentors[0].Rating, Is.EqualTo(AppStrings.DefaultMentorRating));
+        Assert.That(mentors[0].Rating, Is.EqualTo((decimal)AppStrings.DefaultMentorRating));
+        _ratings.Verify(
+            x => x.GetAverageRatingsAsync(It.Is<IReadOnlyList<int>>(ids => ids.SequenceEqual(new[] { 1 }))),
+            Times.Once);
+    }
+
+    [Test]
+    public async Task GetRecommendedMentorsAsync_UsesSharedRatingForMatchedMentor()
+    {
+        _users.Setup(x => x.GetByIdAsync(10)).ReturnsAsync(Mentee(10, "Python"));
+        _users.Setup(x => x.GetActiveMentorsAsync(AppStrings.RoleMentorName)).ReturnsAsync(
+        [
+            Mentor(1, "Ada", "Lovelace", "Python", 8)
+        ]);
+        _ratings
+            .Setup(x => x.GetAverageRatingsAsync(It.IsAny<IReadOnlyList<int>>()))
+            .ReturnsAsync(new Dictionary<int, decimal> { [1] = 4.5m });
+
+        var mentors = await _service.GetRecommendedMentorsAsync(10);
+
+        Assert.That(mentors[0].Rating, Is.EqualTo(4.5m));
     }
 
     [Test]
@@ -121,6 +158,8 @@ public class MenteeDashboardServiceTests
         _service = new MenteeDashboardService(
             _users.Object,
             _mentorships.Object,
+            _sessions.Object,
+            _ratings.Object,
             _appStrings,
             _ => 1);
 
@@ -135,20 +174,18 @@ public class MenteeDashboardServiceTests
     public async Task GetUpcomingSessionsAsync_ReturnsOnlyMappedSessions()
     {
         _users.Setup(x => x.GetByIdAsync(10)).ReturnsAsync(Mentee(10, "Python"));
-        _mentorships.Setup(x => x.GetUpcomingSessionsForMenteeAsync(10, It.IsAny<DateTime>()))
+        _sessions.Setup(x => x.GetUpcomingForMenteeAsync(10, It.IsAny<DateTime>(), 1))
             .ReturnsAsync(
             [
-                new MentorshipSession
+                new Session
                 {
                     Id = 5,
-                    Title = "Mentorship Session",
-                    StartsAtUtc = DateTime.UtcNow.AddHours(2),
+                    Topic = "Mentorship Session",
+                    StartTimeUtc = DateTime.UtcNow.AddHours(2),
                     DurationMinutes = 30,
+                    MeetingType = MeetingType.Online,
                     MeetingLink = " https://meet.example/1 ",
-                    Mentorship = new Mentorship
-                    {
-                        Mentor = new User { FirstName = "Sarah", LastName = "Miller" }
-                    }
+                    Mentor = new User { FirstName = "Sarah", LastName = "Miller" }
                 }
             ]);
 
@@ -157,6 +194,7 @@ public class MenteeDashboardServiceTests
         Assert.That(sessions, Has.Count.EqualTo(1));
         Assert.That(sessions[0].MentorName, Is.EqualTo("Sarah Miller"));
         Assert.That(sessions[0].MeetingLink, Is.EqualTo("https://meet.example/1"));
+        Assert.That(sessions[0].MeetingType, Is.EqualTo("Online"));
     }
 
     [Test]

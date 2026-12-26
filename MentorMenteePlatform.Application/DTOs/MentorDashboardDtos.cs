@@ -7,15 +7,17 @@ public class MentorDashboardSummaryDto
     public int ActiveMenteeCount { get; set; }
     public int SessionsThisWeekCount { get; set; }
     public int PendingRequestCount { get; set; }
-    public decimal? AverageRating { get; set; }
+    public decimal AverageRating { get; set; }
 }
 
 public class MentorUpcomingSessionDto
 {
     public int Id { get; set; }
+    public string Topic { get; set; } = string.Empty;
     public string MenteeName { get; set; } = string.Empty;
     public DateTime StartsAtUtc { get; set; }
     public int DurationMinutes { get; set; }
+    public string MeetingType { get; set; } = string.Empty;
     public string? MeetingLink { get; set; }
 }
 
@@ -30,14 +32,46 @@ public class MentorMenteeDto
 {
     public int MenteeUserId { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
     public IReadOnlyList<string> Skills { get; set; } = [];
 }
 
-public class MentorPendingFeedbackDto
+public class CreateMentorSessionRequestDto
 {
-    public int SessionId { get; set; }
-    public string MenteeName { get; set; } = string.Empty;
-    public DateTime SessionStartsAtUtc { get; set; }
+    public string Topic { get; set; } = string.Empty;
+    public DateTime StartTimeUtc { get; set; }
+    public int DurationMinutes { get; set; } = 30;
+    public string MeetingType { get; set; } = string.Empty;
+    public string? MeetingLink { get; set; }
+    public List<int> MenteeUserIds { get; set; } = [];
+}
+
+public class RescheduleMentorSessionRequestDto
+{
+    public string Topic { get; set; } = string.Empty;
+    public DateTime StartTimeUtc { get; set; }
+    public int DurationMinutes { get; set; } = 30;
+    public string MeetingType { get; set; } = string.Empty;
+    public string? MeetingLink { get; set; }
+    public List<int> MenteeUserIds { get; set; } = [];
+}
+
+public class MentorSessionDto
+{
+    public int Id { get; set; }
+    public string Topic { get; set; } = string.Empty;
+    public DateTime StartTimeUtc { get; set; }
+    public int DurationMinutes { get; set; }
+    public string MeetingType { get; set; } = string.Empty;
+    public string? MeetingLink { get; set; }
+    public IReadOnlyList<MentorSessionParticipantDto> Participants { get; set; } = [];
+}
+
+public class MentorSessionParticipantDto
+{
+    public int MenteeUserId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
 }
 
 public class MentorProfileDto
