@@ -177,6 +177,24 @@ public class AuthApiIntegrationTests
     }
 
     [Test]
+    public async Task Register_OneCharacterPassword_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/auth/register", new RegisterRequestDto
+        {
+            Name = "Short Password",
+            Email = $"short.pw.{Guid.NewGuid():N}@example.com",
+            ContactNumber = "9876543210",
+            Password = "x",
+            Role = AppStrings.RoleMenteeName,
+            SkillIds = [_pythonSkillId]
+        });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.That(body, Does.Contain(AppStrings.PasswordTooShortMessage));
+    }
+
+    [Test]
     public async Task Login_ThenGetMe_WithBearerToken_ReturnsProfile()
     {
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", _loginRequest);

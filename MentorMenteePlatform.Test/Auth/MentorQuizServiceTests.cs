@@ -141,6 +141,35 @@ public class MentorQuizServiceTests
     }
 
     [Test]
+    public async Task SubmitAsync_NoOpenAttempt_SubmittedPass_ActivatesAndReturnsAccessToken()
+    {
+        var user = PendingMentor();
+        _users.Setup(x => x.GetByIdAsync(1)).ReturnsAsync(user);
+        _quizzes.Setup(x => x.GetOpenAttemptWithQuestionsAsync(1)).ReturnsAsync((QuizAttempt?)null);
+        _quizzes.Setup(x => x.GetLatestSubmittedAttemptAsync(1)).ReturnsAsync(new QuizAttempt
+        {
+            Id = 3,
+            UserId = 1,
+            Score = 90,
+            SubmittedAt = DateTime.UtcNow.AddMinutes(-1),
+            Questions = BuildQuestions()
+        });
+        _users.Setup(x => x.UpdateAsync(It.IsAny<User>())).Returns(Task.CompletedTask);
+        _jwt.Setup(x => x.GenerateToken(It.IsAny<User>(), It.IsAny<string>())).Returns("access-jwt");
+
+        var result = await _service.SubmitAsync(1, AnswersSelecting(_ => "A"));
+
+        Assert.That(result.Passed, Is.True);
+        Assert.That(result.Percentage, Is.EqualTo(90));
+        Assert.That(result.Token, Is.EqualTo("access-jwt"));
+        Assert.That(result.TokenPurpose, Is.EqualTo(TokenPurposes.Access));
+        Assert.That(user.Status, Is.EqualTo(UserStatus.Active));
+        _users.Verify(
+            x => x.UpdateAsync(It.Is<User>(u => u.Id == 1 && u.Status == UserStatus.Active)),
+            Times.Once);
+    }
+
+    [Test]
     public void SubmitAsync_IncompleteAnswers_Throws()
     {
         SetupPendingAttempt();
@@ -191,6 +220,61 @@ public class MentorQuizServiceTests
         _generator.Verify(
             x => x.GenerateAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Test]
+    public async Task GetOrCreateQuizAsync_EmptyOpenAttempt_DeletesOnlyThatAttempt_ThenCreatesWithQuestions()
+    {
+        var user = PendingMentor();
+        var emptyOpen = new QuizAttempt
+        {
+            Id = 7,
+            UserId = 1,
+            Questions = []
+        };
+        _users.Setup(x => x.GetByIdAsync(1)).ReturnsAsync(user);
+        _quizzes.Setup(x => x.GetOpenAttemptWithQuestionsAsync(1)).ReturnsAsync(emptyOpen);
+        _quizzes.Setup(x => x.DeleteAttemptAsync(emptyOpen)).Returns(Task.CompletedTask);
+
+        var generated = Enumerable.Range(1, 10)
+            .Select(i => new GeneratedQuizQuestion
+            {
+                SkillName = "Python",
+                QuestionText = $"Question {i}?",
+                Options = ["A", "B", "C", "D"],
+                CorrectOption = "A"
+            })
+            .ToList();
+        _generator
+            .Setup(x => x.GenerateAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(generated);
+        _quizzes
+            .Setup(x => x.CreateAttemptAsync(
+                It.IsAny<QuizAttempt>(),
+                It.IsAny<IReadOnlyList<QuizQuestion>>()))
+            .ReturnsAsync((QuizAttempt attempt, IReadOnlyList<QuizQuestion> questions) =>
+            {
+                attempt.Id = 99;
+                foreach (var question in questions)
+                {
+                    attempt.Questions.Add(question);
+                }
+
+                return attempt;
+            });
+
+        var result = await _service.GetOrCreateQuizAsync(1);
+
+        _quizzes.Verify(x => x.DeleteAttemptAsync(emptyOpen), Times.Once);
+        _quizzes.Verify(x => x.DeleteAttemptsForUserAsync(It.IsAny<int>()), Times.Never);
+        _quizzes.Verify(
+            x => x.CreateAttemptAsync(
+                It.IsAny<QuizAttempt>(),
+                It.Is<IReadOnlyList<QuizQuestion>>(q => q.Count == 10)),
+            Times.Once);
+        Assert.That(result.AttemptId, Is.EqualTo(99));
+        Assert.That(result.Questions.Count, Is.EqualTo(10));
+        Assert.That(result.Questions.All(q => !string.IsNullOrWhiteSpace(q.QuestionText)), Is.True);
     }
 
     [Test]

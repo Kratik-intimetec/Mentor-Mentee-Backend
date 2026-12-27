@@ -234,7 +234,7 @@ public class RegisterAuthTests
                 Name = "Test User",
                 Email = "a@b.com",
                 ContactNumber = ValidContactNumber,
-                Password = "x",
+                Password = "Password123!",
                 Role = "Admin",
                 SkillIds = [1]
             }));

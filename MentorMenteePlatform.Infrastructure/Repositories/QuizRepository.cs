@@ -60,6 +60,21 @@ public class QuizRepository : IQuizRepository
         await _context.SaveChangesAsync();
     }
 
+    public async Task DeleteAttemptAsync(QuizAttempt attempt)
+    {
+        var tracked = await _context.QuizAttempts
+            .Include(a => a.Questions)
+            .FirstOrDefaultAsync(a => a.Id == attempt.Id);
+
+        if (tracked is null)
+        {
+            return;
+        }
+
+        _context.QuizAttempts.Remove(tracked);
+        await _context.SaveChangesAsync();
+    }
+
     public async Task DeleteAttemptsForUserAsync(int userId)
     {
         var attempts = await _context.QuizAttempts

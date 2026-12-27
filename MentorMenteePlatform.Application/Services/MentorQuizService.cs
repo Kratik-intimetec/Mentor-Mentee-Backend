@@ -55,7 +55,8 @@ public class MentorQuizService : IMentorQuizService
         {
             if (existing.Questions.Count == 0)
             {
-                await _quizRepository.DeleteAttemptsForUserAsync(userId);
+                // Remove only this empty open attempt so a prior submitted attempt stays intact.
+                await _quizRepository.DeleteAttemptAsync(existing);
             }
             else
             {

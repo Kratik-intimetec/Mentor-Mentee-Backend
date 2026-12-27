@@ -16,5 +16,7 @@ public interface IQuizRepository
 
     Task SaveAttemptAndUserAsync(QuizAttempt attempt, User user);
 
+    Task DeleteAttemptAsync(QuizAttempt attempt);
+
     Task DeleteAttemptsForUserAsync(int userId);
 }

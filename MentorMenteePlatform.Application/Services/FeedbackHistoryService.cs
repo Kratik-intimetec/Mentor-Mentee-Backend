@@ -4,6 +4,7 @@ using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Exceptions;
 using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace MentorMenteePlatform.Application.Services;
 
@@ -238,7 +239,14 @@ public class FeedbackHistoryService : IFeedbackHistoryService
                 },
                 saveChanges: false);
 
-            await _sessionRepository.SaveChangesAsync();
+            try
+            {
+                await _sessionRepository.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                throw new ConflictException(_appStrings.FeedbackAlreadySubmitted);
+            }
         });
     }
 

@@ -5,6 +5,7 @@ using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Application.Services;
 using MentorMenteePlatform.Domain.Entities;
 using MentorMenteePlatform.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 
 namespace MentorMenteePlatform.Test.FeedbackHistory;
@@ -339,6 +340,34 @@ public class FeedbackHistoryServiceTests
             x => x.AddAsync(It.IsAny<Notification>(), It.IsAny<bool>()),
             Times.Never);
         _sessions.Verify(x => x.SaveChangesAsync(), Times.Never);
+    }
+
+    [Test]
+    public void SubmitMentorFeedback_UniqueConstraintRace_ThrowsConflict_DoesNotPersist()
+    {
+        var session = EndedSession(
+            id: 10,
+            mentorId: 5,
+            start: DateTime.UtcNow.AddHours(-2),
+            durationMinutes: 30,
+            mentees: [(20, "Yash", "Gupta")]);
+
+        _sessions.Setup(x => x.GetByIdWithParticipantsAsync(10)).ReturnsAsync(session);
+        _feedbacks.Setup(x => x.ExistsAsync(10, 5, 20)).ReturnsAsync(false);
+        _sessions
+            .Setup(x => x.SaveChangesAsync())
+            .ThrowsAsync(new DbUpdateException("unique constraint", new Exception("duplicate key")));
+
+        var ex = Assert.ThrowsAsync<ConflictException>(() =>
+            _service.SubmitMentorFeedbackAsync(
+                5,
+                10,
+                new SubmitMentorFeedbackRequestDto { MenteeId = 20, Rating = 4, Comment = "Race" }));
+
+        Assert.That(ex!.Message, Is.EqualTo(AppStrings.FeedbackAlreadySubmittedMessage));
+        _feedbacks.Verify(x => x.AddAsync(It.IsAny<Feedback>(), false), Times.Once);
+        _notifications.Verify(x => x.AddAsync(It.IsAny<Notification>(), false), Times.Exactly(2));
+        _sessions.Verify(x => x.SaveChangesAsync(), Times.Once);
     }
 
     [Test]
