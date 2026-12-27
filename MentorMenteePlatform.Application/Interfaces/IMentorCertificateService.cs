@@ -9,5 +9,6 @@ public interface IMentorCertificateService
         string originalFileName,
         long fileLength,
         string skillName,
+        string? clientIp = null,
         CancellationToken cancellationToken = default);
 }

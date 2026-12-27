@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MentorMenteePlatform.API.Extensions;
 using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Exceptions;
@@ -26,22 +27,11 @@ public class MenteeMentorshipRequestsController : ControllerBase
     {
         try
         {
-            return Ok(await _mentorshipService.CreateRequestAsync(GetUserId(), request));
+            return Ok(await _mentorshipService.CreateRequestAsync(User.GetRequiredUserId(), request));
         }
         catch (AppValidationException ex)
         {
             return BadRequest(new LoginErrorResponseDto { Message = ex.Message });
         }
-    }
-
-    private int GetUserId()
-    {
-        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdValue, out var userId))
-        {
-            throw new UnauthorizedAccessException();
-        }
-
-        return userId;
     }
 }

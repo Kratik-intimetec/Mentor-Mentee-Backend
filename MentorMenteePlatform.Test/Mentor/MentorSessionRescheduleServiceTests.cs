@@ -102,10 +102,24 @@ public class MentorSessionRescheduleServiceTests
     {
         _sessions.Setup(x => x.GetTrackedByIdForMentorAsync(99, 5)).ReturnsAsync((Session?)null);
 
-        var ex = Assert.ThrowsAsync<AppValidationException>(() =>
+        var ex = Assert.ThrowsAsync<NotFoundException>(() =>
             _service.RescheduleSessionAsync(5, 99, ValidRequest(DateTime.UtcNow.AddHours(2))));
 
         Assert.That(ex!.Message, Is.EqualTo(AppStrings.SessionNotFoundMessage));
+    }
+
+    [Test]
+    public void Reschedule_EndedSession_Throws()
+    {
+        var endedStart = DateTime.UtcNow.AddHours(-2);
+        _sessions.Setup(x => x.GetTrackedByIdForMentorAsync(9, 5))
+            .ReturnsAsync(TrackedSession(9, endedStart));
+
+        var ex = Assert.ThrowsAsync<AppValidationException>(() =>
+            _service.RescheduleSessionAsync(5, 9, ValidRequest(DateTime.UtcNow.AddHours(3))));
+
+        Assert.That(ex!.Message, Is.EqualTo(AppStrings.SessionAlreadyEndedMessage));
+        _sessions.Verify(x => x.SaveChangesAsync(), Times.Never);
     }
 
     [Test]

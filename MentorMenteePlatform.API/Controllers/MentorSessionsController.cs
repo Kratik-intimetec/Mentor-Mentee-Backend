@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MentorMenteePlatform.API.Extensions;
 using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Exceptions;
@@ -29,7 +30,7 @@ public class MentorSessionsController : ControllerBase
     {
         try
         {
-            var created = await _sessionService.CreateSessionAsync(GetUserId(), request);
+            var created = await _sessionService.CreateSessionAsync(User.GetRequiredUserId(), request);
             return Ok(created);
         }
         catch (AppValidationException ex)
@@ -47,7 +48,7 @@ public class MentorSessionsController : ControllerBase
     {
         try
         {
-            return Ok(await _sessionService.GetUpcomingSessionsAsync(GetUserId()));
+            return Ok(await _sessionService.GetUpcomingSessionsAsync(User.GetRequiredUserId()));
         }
         catch (AppValidationException ex)
         {
@@ -60,11 +61,15 @@ public class MentorSessionsController : ControllerBase
     {
         try
         {
-            return Ok(await _sessionService.GetSessionAsync(GetUserId(), sessionId));
+            return Ok(await _sessionService.GetSessionAsync(User.GetRequiredUserId(), sessionId));
         }
         catch (AppValidationException ex)
         {
             return BadRequest(new LoginErrorResponseDto { Message = ex.Message });
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new LoginErrorResponseDto { Message = ex.Message });
         }
     }
 
@@ -75,12 +80,16 @@ public class MentorSessionsController : ControllerBase
     {
         try
         {
-            var updated = await _sessionService.RescheduleSessionAsync(GetUserId(), sessionId, request);
+            var updated = await _sessionService.RescheduleSessionAsync(User.GetRequiredUserId(), sessionId, request);
             return Ok(updated);
         }
         catch (AppValidationException ex)
         {
             return BadRequest(new LoginErrorResponseDto { Message = ex.Message });
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new LoginErrorResponseDto { Message = ex.Message });
         }
         catch (ConflictException ex)
         {
@@ -95,7 +104,7 @@ public class MentorSessionsController : ControllerBase
     {
         try
         {
-            await _feedbackService.SubmitMentorFeedbackAsync(GetUserId(), sessionId, request);
+            await _feedbackService.SubmitMentorFeedbackAsync(User.GetRequiredUserId(), sessionId, request);
             return Ok();
         }
         catch (AppValidationException ex)
@@ -114,16 +123,5 @@ public class MentorSessionsController : ControllerBase
         {
             return Conflict(new LoginErrorResponseDto { Message = ex.Message });
         }
-    }
-
-    private int GetUserId()
-    {
-        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdValue, out var userId))
-        {
-            throw new UnauthorizedAccessException();
-        }
-
-        return userId;
     }
 }

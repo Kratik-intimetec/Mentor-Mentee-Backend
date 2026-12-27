@@ -32,6 +32,7 @@ public class MentorCertificateService : IMentorCertificateService
         string originalFileName,
         long fileLength,
         string skillName,
+        string? clientIp = null,
         CancellationToken cancellationToken = default)
     {
         var normalizedSkill = SkillNameNormalizer.Normalize(skillName);
@@ -43,6 +44,12 @@ public class MentorCertificateService : IMentorCertificateService
         if (fileLength <= 0 || fileLength > _options.MaxCertificateFileBytes)
         {
             throw new AppValidationException(_appStrings.CertificateFileTooLarge);
+        }
+
+        if (!string.IsNullOrWhiteSpace(clientIp)
+            && _pendingCertificateStore.CountActivePendingForIp(clientIp) >= _options.MaxPendingUploadsPerIp)
+        {
+            throw new AppValidationException(_appStrings.PendingUploadLimitExceeded);
         }
 
         await using var buffered = new MemoryStream();
@@ -63,6 +70,7 @@ public class MentorCertificateService : IMentorCertificateService
             originalFileName,
             contentType,
             normalizedSkill,
+            clientIp,
             cancellationToken);
 
         buffered.Position = 0;

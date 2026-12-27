@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MentorMenteePlatform.API.Extensions;
 using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Exceptions;
@@ -29,7 +30,7 @@ public class MenteeSessionsController : ControllerBase
     {
         try
         {
-            return Ok(await _sessionService.GetUpcomingSessionsAsync(GetUserId(), take));
+            return Ok(await _sessionService.GetUpcomingSessionsAsync(User.GetRequiredUserId(), take));
         }
         catch (AppValidationException ex)
         {
@@ -44,7 +45,7 @@ public class MenteeSessionsController : ControllerBase
     {
         try
         {
-            await _feedbackService.SubmitMenteeFeedbackAsync(GetUserId(), sessionId, request);
+            await _feedbackService.SubmitMenteeFeedbackAsync(User.GetRequiredUserId(), sessionId, request);
             return Ok();
         }
         catch (AppValidationException ex)
@@ -63,16 +64,5 @@ public class MenteeSessionsController : ControllerBase
         {
             return Conflict(new LoginErrorResponseDto { Message = ex.Message });
         }
-    }
-
-    private int GetUserId()
-    {
-        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdValue, out var userId))
-        {
-            throw new UnauthorizedAccessException();
-        }
-
-        return userId;
     }
 }

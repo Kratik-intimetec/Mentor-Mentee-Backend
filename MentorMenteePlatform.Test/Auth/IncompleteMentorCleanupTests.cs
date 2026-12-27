@@ -18,6 +18,7 @@ public class IncompleteMentorCleanupTests
     {
         var users = new Mock<IUserRepository>();
         var quizzes = new Mock<IQuizRepository>();
+        var files = new Mock<IPendingCertificateStore>();
         var path = Path.Combine(Path.GetTempPath(), $"cleanup-{Guid.NewGuid():N}.pdf");
         await File.WriteAllTextAsync(path, "x");
 
@@ -31,10 +32,18 @@ public class IncompleteMentorCleanupTests
                     MentorCertificates = [new MentorCertificate { FilePath = path }]
                 }
             ]);
+        files.Setup(x => x.TryDeleteFile(path)).Callback<string>(p =>
+        {
+            if (File.Exists(p))
+            {
+                File.Delete(p);
+            }
+        });
 
         var services = new ServiceCollection();
         services.AddSingleton(users.Object);
         services.AddSingleton(quizzes.Object);
+        services.AddSingleton(files.Object);
         var provider = services.BuildServiceProvider();
         var scopeFactory = provider.GetRequiredService<IServiceScopeFactory>();
 
@@ -47,6 +56,7 @@ public class IncompleteMentorCleanupTests
 
         quizzes.Verify(x => x.DeleteAttemptsForUserAsync(10), Times.Once);
         users.Verify(x => x.DeleteUserGraphAsync(10), Times.Once);
+        files.Verify(x => x.TryDeleteFile(path), Times.Once);
         Assert.That(File.Exists(path), Is.False);
     }
 }

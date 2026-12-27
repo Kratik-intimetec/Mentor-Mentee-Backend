@@ -28,7 +28,8 @@ public class MentorCertificateServiceTests
             _appStrings,
             Options.Create(new MentorOnboardingOptions
             {
-                MaxCertificateFileBytes = 5 * 1024 * 1024
+                MaxCertificateFileBytes = 5 * 1024 * 1024,
+                MaxPendingUploadsPerIp = 10
             }));
     }
 
@@ -48,6 +49,7 @@ public class MentorCertificateServiceTests
                 It.IsAny<string>(),
                 "image/png",
                 "Python",
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PendingCertificateUpload
             {
@@ -86,6 +88,7 @@ public class MentorCertificateServiceTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PendingCertificateUpload { Id = uploadId, SkillName = "Python" });
         _verifier
@@ -119,6 +122,7 @@ public class MentorCertificateServiceTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PendingCertificateUpload { Id = uploadId, SkillName = "Python" });
         _verifier
@@ -151,6 +155,7 @@ public class MentorCertificateServiceTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PendingCertificateUpload { Id = uploadId, SkillName = "Python" });
         _verifier
@@ -183,6 +188,7 @@ public class MentorCertificateServiceTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }

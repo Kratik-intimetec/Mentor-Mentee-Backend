@@ -9,6 +9,7 @@ public interface IPendingCertificateStore
         string originalFileName,
         string contentType,
         string skillName,
+        string? clientIp = null,
         CancellationToken cancellationToken = default);
 
     PendingCertificateUpload? Get(Guid uploadId);
@@ -20,4 +21,12 @@ public interface IPendingCertificateStore
     Task<string> PromoteToPermanentAsync(Guid uploadId, CancellationToken cancellationToken = default);
 
     void Delete(Guid uploadId);
+
+    int CountActivePendingForIp(string? clientIp);
+
+    bool FileExists(string path);
+
+    void TryDeleteFile(string path);
+
+    Stream OpenRead(string path);
 }

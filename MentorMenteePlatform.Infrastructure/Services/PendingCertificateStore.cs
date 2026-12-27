@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Application.Models;
 using Microsoft.Extensions.Hosting;
@@ -8,6 +9,12 @@ namespace MentorMenteePlatform.Infrastructure.Services;
 
 public sealed class PendingCertificateStore : IPendingCertificateStore
 {
+    private static readonly JsonSerializerOptions MetaJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = false
+    };
+
     private readonly ConcurrentDictionary<Guid, PendingCertificateUpload> _uploads = new();
     private readonly MentorOnboardingOptions _options;
     private readonly string _pendingRoot;
@@ -24,6 +31,7 @@ public sealed class PendingCertificateStore : IPendingCertificateStore
         _permanentRoot = ResolvePath(hostEnvironment.ContentRootPath, _options.CertificateStoragePath);
         Directory.CreateDirectory(_pendingRoot);
         Directory.CreateDirectory(_permanentRoot);
+        LoadPersistedPendingUploads();
     }
 
     public async Task<PendingCertificateUpload> SavePendingAsync(
@@ -31,6 +39,7 @@ public sealed class PendingCertificateStore : IPendingCertificateStore
         string originalFileName,
         string contentType,
         string skillName,
+        string? clientIp = null,
         CancellationToken cancellationToken = default)
     {
         CleanupExpiredUploads();
@@ -59,17 +68,30 @@ public sealed class PendingCertificateStore : IPendingCertificateStore
             ContentType = contentType,
             IsVerified = false,
             IsConsumed = false,
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = DateTime.UtcNow,
+            ClientIp = clientIp?.Trim() ?? string.Empty
         };
 
         _uploads[id] = pending;
+        PersistMeta(pending);
         return pending;
     }
 
     public PendingCertificateUpload? Get(Guid uploadId)
     {
         CleanupExpiredUploads();
-        return _uploads.TryGetValue(uploadId, out var pending) ? pending : null;
+        if (_uploads.TryGetValue(uploadId, out var pending))
+        {
+            return pending;
+        }
+
+        var loaded = TryLoadMeta(uploadId);
+        if (loaded is not null)
+        {
+            _uploads[uploadId] = loaded;
+        }
+
+        return loaded;
     }
 
     public void MarkVerified(Guid uploadId)
@@ -77,6 +99,7 @@ public sealed class PendingCertificateStore : IPendingCertificateStore
         if (_uploads.TryGetValue(uploadId, out var pending))
         {
             pending.IsVerified = true;
+            PersistMeta(pending);
         }
     }
 
@@ -85,6 +108,7 @@ public sealed class PendingCertificateStore : IPendingCertificateStore
         if (_uploads.TryGetValue(uploadId, out var pending))
         {
             pending.IsConsumed = true;
+            PersistMeta(pending);
         }
     }
 
@@ -105,6 +129,7 @@ public sealed class PendingCertificateStore : IPendingCertificateStore
         }
 
         TryDeleteFile(pending.TempFilePath);
+        DeleteMeta(uploadId);
         pending.TempFilePath = permanentPath;
         return permanentPath;
     }
@@ -113,10 +138,117 @@ public sealed class PendingCertificateStore : IPendingCertificateStore
     {
         if (!_uploads.TryRemove(uploadId, out var pending))
         {
-            return;
+            pending = TryLoadMeta(uploadId);
+            if (pending is null)
+            {
+                return;
+            }
         }
 
         TryDeleteFile(pending.TempFilePath);
+        DeleteMeta(uploadId);
+    }
+
+    public int CountActivePendingForIp(string? clientIp)
+    {
+        if (string.IsNullOrWhiteSpace(clientIp))
+        {
+            return 0;
+        }
+
+        CleanupExpiredUploads();
+        var key = clientIp.Trim();
+        return _uploads.Count(pair =>
+            !pair.Value.IsConsumed
+            && string.Equals(pair.Value.ClientIp, key, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool FileExists(string path) =>
+        !string.IsNullOrWhiteSpace(path) && File.Exists(path);
+
+    public void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup for certificate files.
+        }
+    }
+
+    public Stream OpenRead(string path) => File.OpenRead(path);
+
+    private void LoadPersistedPendingUploads()
+    {
+        foreach (var metaPath in Directory.EnumerateFiles(_pendingRoot, "*.meta.json"))
+        {
+            try
+            {
+                var json = File.ReadAllText(metaPath);
+                var pending = JsonSerializer.Deserialize<PendingCertificateUpload>(json, MetaJsonOptions);
+                if (pending is null || pending.Id == Guid.Empty)
+                {
+                    continue;
+                }
+
+                if (!File.Exists(pending.TempFilePath))
+                {
+                    TryDeleteFile(metaPath);
+                    continue;
+                }
+
+                _uploads[pending.Id] = pending;
+            }
+            catch
+            {
+                // Skip corrupt metadata; cleanup will remove orphans later.
+            }
+        }
+
+        CleanupExpiredUploads();
+    }
+
+    private void PersistMeta(PendingCertificateUpload pending)
+    {
+        var metaPath = GetMetaPath(pending.Id);
+        var json = JsonSerializer.Serialize(pending, MetaJsonOptions);
+        File.WriteAllText(metaPath, json);
+    }
+
+    private void DeleteMeta(Guid uploadId) => TryDeleteFile(GetMetaPath(uploadId));
+
+    private string GetMetaPath(Guid uploadId) =>
+        Path.Combine(_pendingRoot, $"{uploadId:N}.meta.json");
+
+    private PendingCertificateUpload? TryLoadMeta(Guid uploadId)
+    {
+        var metaPath = GetMetaPath(uploadId);
+        if (!File.Exists(metaPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(metaPath);
+            var pending = JsonSerializer.Deserialize<PendingCertificateUpload>(json, MetaJsonOptions);
+            if (pending is null || !File.Exists(pending.TempFilePath))
+            {
+                TryDeleteFile(metaPath);
+                return null;
+            }
+
+            return pending;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void CleanupExpiredUploads()
@@ -147,25 +279,44 @@ public sealed class PendingCertificateStore : IPendingCertificateStore
 
             Delete(pair.Key);
         }
+
+        foreach (var filePath in Directory.EnumerateFiles(_pendingRoot))
+        {
+            var name = Path.GetFileName(filePath);
+            if (name.EndsWith(".meta.json", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(name), "N", out var id))
+            {
+                continue;
+            }
+
+            if (_uploads.ContainsKey(id))
+            {
+                continue;
+            }
+
+            var created = File.GetCreationTimeUtc(filePath);
+            if (now - created <= expiry)
+            {
+                var loaded = TryLoadMeta(id);
+                if (loaded is not null)
+                {
+                    _uploads[id] = loaded;
+                }
+
+                continue;
+            }
+
+            TryDeleteFile(filePath);
+            DeleteMeta(id);
+        }
     }
 
     private static string ResolvePath(string contentRoot, string configuredPath) =>
         Path.IsPathRooted(configuredPath)
             ? configuredPath
             : Path.GetFullPath(Path.Combine(contentRoot, configuredPath));
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Best-effort cleanup for temp certificate files.
-        }
-    }
 }

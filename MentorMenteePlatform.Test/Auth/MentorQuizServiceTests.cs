@@ -19,6 +19,7 @@ public class MentorQuizServiceTests
     private Mock<IQuizRepository> _quizzes = null!;
     private Mock<IQuizGenerator> _generator = null!;
     private Mock<IJwtTokenGenerator> _jwt = null!;
+    private Mock<IPendingCertificateStore> _files = null!;
     private MentorQuizService _service = null!;
 
     [SetUp]
@@ -28,11 +29,13 @@ public class MentorQuizServiceTests
         _quizzes = new Mock<IQuizRepository>();
         _generator = new Mock<IQuizGenerator>();
         _jwt = new Mock<IJwtTokenGenerator>();
+        _files = new Mock<IPendingCertificateStore>();
         _service = new MentorQuizService(
             _users.Object,
             _quizzes.Object,
             _generator.Object,
             _jwt.Object,
+            _files.Object,
             _appStrings,
             Options.Create(new QuizOptions
             {
@@ -105,6 +108,8 @@ public class MentorQuizServiceTests
     public async Task SubmitAsync_ScoreThresholds(int correctCount, int expectedPercent, bool passed)
     {
         SetupPendingAttempt();
+        _quizzes.Setup(x => x.SaveAttemptAndUserAsync(It.IsAny<QuizAttempt>(), It.IsAny<User>()))
+            .Returns(Task.CompletedTask);
         _jwt.Setup(x => x.GenerateToken(It.IsAny<User>(), It.IsAny<string>())).Returns("access-jwt");
 
         var request = AnswersSelecting(i => i <= correctCount ? "A" : "B");
@@ -116,13 +121,21 @@ public class MentorQuizServiceTests
         {
             Assert.That(result.Token, Is.EqualTo("access-jwt"));
             Assert.That(result.TokenPurpose, Is.EqualTo(TokenPurposes.Access));
-            _users.Verify(x => x.UpdateAsync(It.Is<User>(u => u.Status == UserStatus.Active)), Times.Once);
+            _quizzes.Verify(
+                x => x.SaveAttemptAndUserAsync(
+                    It.IsAny<QuizAttempt>(),
+                    It.Is<User>(u => u.Status == UserStatus.Active)),
+                Times.Once);
             _users.Verify(x => x.DeleteUserGraphAsync(It.IsAny<int>()), Times.Never);
         }
         else
         {
             Assert.That(result.Token, Is.Null);
-            _users.Verify(x => x.UpdateAsync(It.Is<User>(u => u.Status == UserStatus.Failed)), Times.Once);
+            _quizzes.Verify(
+                x => x.SaveAttemptAndUserAsync(
+                    It.IsAny<QuizAttempt>(),
+                    It.Is<User>(u => u.Status == UserStatus.Failed)),
+                Times.Once);
             _users.Verify(x => x.DeleteUserGraphAsync(It.IsAny<int>()), Times.Never);
         }
     }
@@ -252,11 +265,19 @@ public class MentorQuizServiceTests
             Status = UserStatus.Failed,
             MentorCertificates = [new MentorCertificate { FilePath = path }]
         });
+        _files.Setup(x => x.TryDeleteFile(path)).Callback<string>(p =>
+        {
+            if (File.Exists(p))
+            {
+                File.Delete(p);
+            }
+        });
 
         await _service.DeleteFailedRegistrationAsync(1);
 
         _quizzes.Verify(x => x.DeleteAttemptsForUserAsync(1), Times.Once);
         _users.Verify(x => x.DeleteUserGraphAsync(1), Times.Once);
+        _files.Verify(x => x.TryDeleteFile(path), Times.Once);
         Assert.That(File.Exists(path), Is.False);
     }
 

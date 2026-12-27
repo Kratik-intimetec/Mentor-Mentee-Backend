@@ -17,6 +17,7 @@ public class RegisterRequestDto
     public string ContactNumber { get; set; } = string.Empty;
 
     [Required(ErrorMessage = AppStrings.PasswordRequiredMessage)]
+    [MinLength(AppStrings.PasswordMinLength, ErrorMessage = AppStrings.PasswordTooShortMessage)]
     public string Password { get; set; } = string.Empty;
 
     [Required(ErrorMessage = AppStrings.RoleRequiredMessage)]

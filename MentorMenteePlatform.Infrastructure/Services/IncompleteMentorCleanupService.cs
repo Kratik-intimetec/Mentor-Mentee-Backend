@@ -55,6 +55,7 @@ public sealed class IncompleteMentorCleanupService : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<IUserRepository>();
         var quizzes = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
+        var files = scope.ServiceProvider.GetRequiredService<IPendingCertificateStore>();
 
         var cutoff = DateTime.UtcNow.AddHours(-Math.Max(1, _options.IncompleteRegistrationExpiryHours));
         var expired = await users.GetExpiredIncompleteMentorsAsync(cutoff, cancellationToken);
@@ -73,7 +74,7 @@ public sealed class IncompleteMentorCleanupService : BackgroundService
                 await users.DeleteUserGraphAsync(user.Id);
                 foreach (var path in filePaths)
                 {
-                    TryDeleteFile(path);
+                    files.TryDeleteFile(path);
                 }
 
                 _logger.LogInformation("Deleted expired incomplete mentor user {UserId}.", user.Id);
@@ -82,21 +83,6 @@ public sealed class IncompleteMentorCleanupService : BackgroundService
             {
                 _logger.LogWarning(ex, "Failed to delete expired mentor user {UserId}.", user.Id);
             }
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Best-effort.
         }
     }
 }

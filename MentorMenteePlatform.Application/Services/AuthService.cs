@@ -6,6 +6,7 @@ using MentorMenteePlatform.Application.Interfaces;
 using MentorMenteePlatform.Application.Models;
 using MentorMenteePlatform.Domain.Entities;
 using MentorMenteePlatform.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace MentorMenteePlatform.Application.Services;
@@ -52,12 +53,18 @@ public class AuthService : IAuthService
             return LoginResult.Failed(_appStrings.InvalidCredentials);
         }
 
+        var roleName = user.UserRoles.FirstOrDefault()?.Role.Name ?? string.Empty;
+
+        if (user.Status == UserStatus.PendingQuiz)
+        {
+            return LoginResult.Succeeded(BuildQuizAuthResponse(user, roleName));
+        }
+
         if (user.Status != UserStatus.Active)
         {
             return LoginResult.Failed(_appStrings.AccountNotActive);
         }
 
-        var roleName = user.UserRoles.FirstOrDefault()?.Role.Name ?? string.Empty;
         return LoginResult.Succeeded(BuildAuthResponse(user, roleName, TokenPurposes.Access));
     }
 
@@ -107,8 +114,15 @@ public class AuthService : IAuthService
             CreatedAtUtc = DateTime.UtcNow
         };
 
-        var created = await _userRepository.CreateWithRoleAsync(user, roleId);
-        return BuildAuthResponse(created, _appStrings.RoleMentee, TokenPurposes.Access);
+        try
+        {
+            var created = await _userRepository.CreateWithRoleAsync(user, roleId);
+            return BuildAuthResponse(created, _appStrings.RoleMentee, TokenPurposes.Access);
+        }
+        catch (DbUpdateException)
+        {
+            throw new ConflictException(_appStrings.EmailAlreadyRegistered);
+        }
     }
 
     private async Task<LoginResponseDto> RegisterMentorAsync(
@@ -135,33 +149,39 @@ public class AuthService : IAuthService
         };
 
         var certificates = new List<MentorCertificate>();
-        foreach (var upload in pendingUploads)
-        {
-            var permanentPath = await _pendingCertificateStore.PromoteToPermanentAsync(upload.Id);
-            certificates.Add(new MentorCertificate
-            {
-                SkillName = upload.SkillName,
-                FileName = upload.OriginalFileName,
-                FilePath = permanentPath,
-                ContentType = upload.ContentType,
-                UploadedAt = DateTime.UtcNow
-            });
-            _pendingCertificateStore.MarkConsumed(upload.Id);
-        }
-
         try
         {
+            foreach (var upload in pendingUploads)
+            {
+                var permanentPath = await _pendingCertificateStore.PromoteToPermanentAsync(upload.Id);
+                certificates.Add(new MentorCertificate
+                {
+                    SkillName = upload.SkillName,
+                    FileName = upload.OriginalFileName,
+                    FilePath = permanentPath,
+                    ContentType = upload.ContentType,
+                    UploadedAt = DateTime.UtcNow
+                });
+                _pendingCertificateStore.MarkConsumed(upload.Id);
+            }
+
             var created = await _userRepository.CreateWithRoleAsync(user, roleId, certificates);
             return BuildQuizAuthResponse(created, _appStrings.RoleMentor);
+        }
+        catch (DbUpdateException)
+        {
+            foreach (var certificate in certificates)
+            {
+                _pendingCertificateStore.TryDeleteFile(certificate.FilePath);
+            }
+
+            throw new ConflictException(_appStrings.EmailAlreadyRegistered);
         }
         catch
         {
             foreach (var certificate in certificates)
             {
-                if (File.Exists(certificate.FilePath))
-                {
-                    File.Delete(certificate.FilePath);
-                }
+                _pendingCertificateStore.TryDeleteFile(certificate.FilePath);
             }
 
             throw;

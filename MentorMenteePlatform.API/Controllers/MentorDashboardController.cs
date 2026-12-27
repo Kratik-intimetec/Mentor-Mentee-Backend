@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MentorMenteePlatform.API.Extensions;
 using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Exceptions;
@@ -26,7 +27,7 @@ public class MentorDashboardController : ControllerBase
     {
         try
         {
-            return Ok(await _dashboardService.GetSummaryAsync(GetUserId(), timeZoneOffsetMinutes));
+            return Ok(await _dashboardService.GetSummaryAsync(User.GetRequiredUserId(), timeZoneOffsetMinutes));
         }
         catch (AppValidationException ex)
         {
@@ -39,7 +40,7 @@ public class MentorDashboardController : ControllerBase
     {
         try
         {
-            return Ok(await _dashboardService.GetUpcomingSessionsAsync(GetUserId()));
+            return Ok(await _dashboardService.GetUpcomingSessionsAsync(User.GetRequiredUserId()));
         }
         catch (AppValidationException ex)
         {
@@ -52,22 +53,11 @@ public class MentorDashboardController : ControllerBase
     {
         try
         {
-            return Ok(await _dashboardService.GetMenteeRequestsAsync(GetUserId()));
+            return Ok(await _dashboardService.GetMenteeRequestsAsync(User.GetRequiredUserId()));
         }
         catch (AppValidationException ex)
         {
             return BadRequest(new LoginErrorResponseDto { Message = ex.Message });
         }
-    }
-
-    private int GetUserId()
-    {
-        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdValue, out var userId))
-        {
-            throw new UnauthorizedAccessException();
-        }
-
-        return userId;
     }
 }

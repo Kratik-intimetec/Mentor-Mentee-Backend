@@ -10,4 +10,5 @@ public class PendingCertificateUpload
     public bool IsVerified { get; set; }
     public bool IsConsumed { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+    public string ClientIp { get; set; } = string.Empty;
 }

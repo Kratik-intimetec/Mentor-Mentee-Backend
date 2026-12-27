@@ -4,6 +4,7 @@ public interface IAppStrings
 {
     string EmailRequired { get; }
     string PasswordRequired { get; }
+    string PasswordTooShort { get; }
     string NameRequired { get; }
     string RoleRequired { get; }
     string ContactNumberRequired { get; }
@@ -62,6 +63,10 @@ public interface IAppStrings
     string SessionTopicRequired { get; }
     string SessionStartMustBeFuture { get; }
     string SessionDurationInvalid { get; }
+    string SessionDurationTooLong { get; }
+    string SessionAlreadyEnded { get; }
+    string NotificationSessionCancelledTemplate { get; }
+    string PendingUploadLimitExceeded { get; }
     string SessionMenteesRequired { get; }
     string SessionMenteeDuplicate { get; }
     string SessionMenteeNotAccepted { get; }
@@ -79,6 +84,8 @@ public interface IAppStrings
     string FeedbackTargetInvalid { get; }
     int FeedbackCommentMaxChars { get; }
     int DefaultSessionDuration { get; }
+    int MaxSessionDuration { get; }
+    int MinPasswordLength { get; }
     string RoleMentor { get; }
     string RoleMentee { get; }
     int MinMenteeSkills { get; }

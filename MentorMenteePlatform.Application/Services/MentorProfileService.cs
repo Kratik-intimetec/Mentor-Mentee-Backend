@@ -87,7 +87,7 @@ public class MentorProfileService : IMentorProfileService
 
             foreach (var certificate in toRemove)
             {
-                TryDeleteFile(certificate.FilePath);
+                _pendingCertificateStore.TryDeleteFile(certificate.FilePath);
             }
 
             return MapProfile(mentor);
@@ -96,7 +96,7 @@ public class MentorProfileService : IMentorProfileService
         {
             foreach (var certificate in promoted)
             {
-                TryDeleteFile(certificate.FilePath);
+                _pendingCertificateStore.TryDeleteFile(certificate.FilePath);
             }
 
             throw;
@@ -109,12 +109,12 @@ public class MentorProfileService : IMentorProfileService
     {
         var mentor = await RequireMentorWithCertificatesAsync(mentorUserId);
         var certificate = mentor.MentorCertificates.FirstOrDefault(c => c.Id == certificateId);
-        if (certificate is null || !File.Exists(certificate.FilePath))
+        if (certificate is null || !_pendingCertificateStore.FileExists(certificate.FilePath))
         {
             return null;
         }
 
-        Stream content = File.OpenRead(certificate.FilePath);
+        Stream content = _pendingCertificateStore.OpenRead(certificate.FilePath);
         return (content, certificate.ContentType, certificate.FileName);
     }
 
@@ -248,18 +248,5 @@ public class MentorProfileService : IMentorProfileService
                 .ToList()
         };
 
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Best-effort cleanup; DB is source of truth after successful save.
-        }
-    }
 }
+

@@ -22,6 +22,7 @@ public class MentorQuizService : IMentorQuizService
     private readonly IQuizRepository _quizRepository;
     private readonly IQuizGenerator _quizGenerator;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IPendingCertificateStore _fileStore;
     private readonly IAppStrings _appStrings;
     private readonly QuizOptions _options;
 
@@ -30,6 +31,7 @@ public class MentorQuizService : IMentorQuizService
         IQuizRepository quizRepository,
         IQuizGenerator quizGenerator,
         IJwtTokenGenerator jwtTokenGenerator,
+        IPendingCertificateStore fileStore,
         IAppStrings appStrings,
         IOptions<QuizOptions> options)
     {
@@ -37,6 +39,7 @@ public class MentorQuizService : IMentorQuizService
         _quizRepository = quizRepository;
         _quizGenerator = quizGenerator;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _fileStore = fileStore;
         _appStrings = appStrings;
         _options = options.Value;
     }
@@ -50,7 +53,14 @@ public class MentorQuizService : IMentorQuizService
         var existing = await _quizRepository.GetOpenAttemptWithQuestionsAsync(userId);
         if (existing is not null)
         {
-            return MapAttempt(existing);
+            if (existing.Questions.Count == 0)
+            {
+                await _quizRepository.DeleteAttemptsForUserAsync(userId);
+            }
+            else
+            {
+                return MapAttempt(existing);
+            }
         }
 
         var skillSlots = QuizSkillSelector.SelectSkillsForQuiz(
@@ -102,8 +112,17 @@ public class MentorQuizService : IMentorQuizService
         CancellationToken cancellationToken = default)
     {
         var user = await RequirePendingQuizUserAsync(userId);
-        var attempt = await _quizRepository.GetOpenAttemptWithQuestionsAsync(userId)
-            ?? throw new AppValidationException(_appStrings.QuizNotFound);
+        var attempt = await _quizRepository.GetOpenAttemptWithQuestionsAsync(userId);
+
+        if (attempt is null)
+        {
+            return await RecoverSubmittedPassAsync(user);
+        }
+
+        if (attempt.Questions.Count == 0)
+        {
+            throw new AppValidationException(_appStrings.QuizCreateFailed);
+        }
 
         if (attempt.SubmittedAt is not null)
         {
@@ -141,25 +160,16 @@ public class MentorQuizService : IMentorQuizService
 
         attempt.Score = percentage;
         attempt.SubmittedAt = DateTime.UtcNow;
-        await _quizRepository.UpdateAttemptAsync(attempt);
 
         if (passed)
         {
             user.Status = UserStatus.Active;
-            await _userRepository.UpdateAsync(user);
-            var roleName = user.UserRoles.FirstOrDefault()?.Role.Name ?? _appStrings.RoleMentor;
-            return new MentorQuizSubmitResponseDto
-            {
-                Percentage = percentage,
-                Passed = true,
-                Message = _appStrings.QuizPassMessage,
-                Token = _jwtTokenGenerator.GenerateToken(user, roleName),
-                TokenPurpose = TokenPurposes.Access
-            };
+            await _quizRepository.SaveAttemptAndUserAsync(attempt, user);
+            return BuildPassResponse(user, percentage);
         }
 
         user.Status = UserStatus.Failed;
-        await _userRepository.UpdateAsync(user);
+        await _quizRepository.SaveAttemptAndUserAsync(attempt, user);
         return new MentorQuizSubmitResponseDto
         {
             Percentage = percentage,
@@ -194,8 +204,41 @@ public class MentorQuizService : IMentorQuizService
 
         foreach (var path in filePaths)
         {
-            TryDeleteFile(path);
+            _fileStore.TryDeleteFile(path);
         }
+    }
+
+    private async Task<MentorQuizSubmitResponseDto> RecoverSubmittedPassAsync(User user)
+    {
+        var submitted = await _quizRepository.GetLatestSubmittedAttemptAsync(user.Id)
+            ?? throw new AppValidationException(_appStrings.QuizNotFound);
+
+        var score = submitted.Score ?? 0;
+        if (score <= _options.PassMarkExclusivePercent)
+        {
+            throw new AppValidationException(_appStrings.QuizAlreadySubmitted);
+        }
+
+        if (user.Status == UserStatus.PendingQuiz)
+        {
+            user.Status = UserStatus.Active;
+            await _userRepository.UpdateAsync(user);
+        }
+
+        return BuildPassResponse(user, score);
+    }
+
+    private MentorQuizSubmitResponseDto BuildPassResponse(User user, int percentage)
+    {
+        var roleName = user.UserRoles.FirstOrDefault()?.Role.Name ?? _appStrings.RoleMentor;
+        return new MentorQuizSubmitResponseDto
+        {
+            Percentage = percentage,
+            Passed = true,
+            Message = _appStrings.QuizPassMessage,
+            Token = _jwtTokenGenerator.GenerateToken(user, roleName),
+            TokenPurpose = TokenPurposes.Access
+        };
     }
 
     private async Task<IReadOnlyList<GeneratedQuizQuestion>> GenerateWithRetryAsync(
@@ -267,21 +310,6 @@ public class MentorQuizService : IMentorQuizService
         catch
         {
             return [];
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Best-effort file cleanup after DB delete.
         }
     }
 }

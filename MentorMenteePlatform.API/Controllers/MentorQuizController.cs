@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MentorMenteePlatform.API.Extensions;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Exceptions;
 using MentorMenteePlatform.Application.Interfaces;
@@ -24,7 +25,7 @@ public class MentorQuizController : ControllerBase
     {
         try
         {
-            var result = await _mentorQuizService.GetOrCreateQuizAsync(GetUserId(), cancellationToken);
+            var result = await _mentorQuizService.GetOrCreateQuizAsync(User.GetRequiredUserId(), cancellationToken);
             return Ok(result);
         }
         catch (AppValidationException ex)
@@ -40,7 +41,7 @@ public class MentorQuizController : ControllerBase
     {
         try
         {
-            var result = await _mentorQuizService.SubmitAsync(GetUserId(), request, cancellationToken);
+            var result = await _mentorQuizService.SubmitAsync(User.GetRequiredUserId(), request, cancellationToken);
             return Ok(result);
         }
         catch (AppValidationException ex)
@@ -54,7 +55,7 @@ public class MentorQuizController : ControllerBase
     {
         try
         {
-            await _mentorQuizService.DeleteFailedRegistrationAsync(GetUserId(), cancellationToken);
+            await _mentorQuizService.DeleteFailedRegistrationAsync(User.GetRequiredUserId(), cancellationToken);
             return NoContent();
         }
         catch (AppValidationException ex)
@@ -63,14 +64,4 @@ public class MentorQuizController : ControllerBase
         }
     }
 
-    private int GetUserId()
-    {
-        var value = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(value, out var userId))
-        {
-            throw new UnauthorizedAccessException();
-        }
-
-        return userId;
-    }
 }

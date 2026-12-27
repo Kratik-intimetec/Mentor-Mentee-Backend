@@ -5,6 +5,7 @@ using MentorMenteePlatform.API.Controllers;
 using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Interfaces;
+using MentorMenteePlatform.Application.Models;
 using MentorMenteePlatform.Application.Services;
 using MentorMenteePlatform.Domain.Entities;
 using MentorMenteePlatform.Infrastructure.Data;
@@ -230,11 +231,30 @@ public class AuthTests : ServicesTestBase
         Assert.That(jwt.Claims.Any(c => c.Type == ClaimTypes.Role && c.Value == AppStrings.RoleMenteeName), Is.True);
     }
 
-    [TestCase(Domain.Enums.UserStatus.PendingQuiz)]
-    [TestCase(Domain.Enums.UserStatus.Failed)]
-    public async Task AuthService_LoginAsync_NonActiveMentor_IsBlocked(Domain.Enums.UserStatus status)
+    [Test]
+    public async Task AuthService_LoginAsync_PendingQuizMentor_ReturnsQuizToken()
     {
-        _userWithValidHash.Status = status;
+        _userWithValidHash.Status = Domain.Enums.UserStatus.PendingQuiz;
+        _userWithValidHash.UserRoles =
+        [
+            new UserRole { Role = new Role { Id = 2, Name = AppStrings.RoleMentorName } }
+        ];
+        _userRepositoryMock
+            .Setup(x => x.GetByEmailAsync(_loginRequest.Email))
+            .ReturnsAsync(_userWithValidHash);
+
+        var response = await _authService.LoginAsync(_loginRequest);
+
+        Assert.That(response.Success, Is.Not.Null);
+        Assert.That(response.Success!.TokenPurpose, Is.EqualTo(TokenPurposes.Quiz));
+        Assert.That(response.Success.Token, Is.Not.Null.And.Not.Empty);
+        Assert.That(response.Error, Is.Null);
+    }
+
+    [Test]
+    public async Task AuthService_LoginAsync_FailedMentor_IsBlocked()
+    {
+        _userWithValidHash.Status = Domain.Enums.UserStatus.Failed;
         _userRepositoryMock
             .Setup(x => x.GetByEmailAsync(_loginRequest.Email))
             .ReturnsAsync(_userWithValidHash);

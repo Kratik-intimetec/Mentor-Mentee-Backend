@@ -149,6 +149,10 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(a => a.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(a => new { a.UserId, a.SubmittedAt });
+            entity.HasIndex(a => a.UserId)
+                .IsUnique()
+                .HasFilter("[SubmittedAt] IS NULL")
+                .HasDatabaseName("IX_QuizAttempts_UserId_Open");
         });
 
         modelBuilder.Entity<QuizQuestion>(entity =>

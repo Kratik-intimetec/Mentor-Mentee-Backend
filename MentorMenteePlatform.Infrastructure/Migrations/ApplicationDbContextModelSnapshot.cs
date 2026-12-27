@@ -312,6 +312,11 @@ namespace MentorMenteePlatform.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_QuizAttempts_UserId_Open")
+                        .HasFilter("[SubmittedAt] IS NULL");
+
                     b.HasIndex("UserId", "SubmittedAt");
 
                     b.ToTable("QuizAttempts", (string)null);

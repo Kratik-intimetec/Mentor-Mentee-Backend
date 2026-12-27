@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MentorMenteePlatform.API.Extensions;
 using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Interfaces;
@@ -21,20 +22,9 @@ public class MenteeFeedbackController : ControllerBase
 
     [HttpGet("history")]
     public async Task<ActionResult<IReadOnlyList<FeedbackHistoryDto>>> GetHistory() =>
-        Ok(await _feedbackHistoryService.GetHistoryAsync(GetUserId()));
+        Ok(await _feedbackHistoryService.GetHistoryAsync(User.GetRequiredUserId()));
 
     [HttpGet("pending")]
     public async Task<ActionResult<IReadOnlyList<PendingFeedbackDto>>> GetPending() =>
-        Ok(await _feedbackHistoryService.GetPendingForMenteeAsync(GetUserId()));
-
-    private int GetUserId()
-    {
-        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdValue, out var userId))
-        {
-            throw new UnauthorizedAccessException();
-        }
-
-        return userId;
-    }
+        Ok(await _feedbackHistoryService.GetPendingForMenteeAsync(User.GetRequiredUserId()));
 }

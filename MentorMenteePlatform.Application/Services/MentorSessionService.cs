@@ -35,61 +35,15 @@ public class MentorSessionService : IMentorSessionService
         CreateMentorSessionRequestDto request)
     {
         var mentor = await RequireMentorAsync(mentorUserId);
-        var topic = (request.Topic ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(topic))
-        {
-            throw new AppValidationException(_appStrings.SessionTopicRequired);
-        }
+        var validated = ValidateScheduleRequest(
+            request.Topic,
+            request.StartTimeUtc,
+            request.DurationMinutes,
+            request.MeetingType,
+            request.MeetingLink,
+            request.MenteeUserIds);
 
-        var startTimeUtc = DateTime.SpecifyKind(request.StartTimeUtc, DateTimeKind.Utc);
-        if (startTimeUtc <= DateTime.UtcNow)
-        {
-            throw new AppValidationException(_appStrings.SessionStartMustBeFuture);
-        }
-
-        var durationMinutes = request.DurationMinutes <= 0
-            ? _appStrings.DefaultSessionDuration
-            : request.DurationMinutes;
-        if (durationMinutes <= 0)
-        {
-            throw new AppValidationException(_appStrings.SessionDurationInvalid);
-        }
-
-        if (!TryParseMeetingType(request.MeetingType, out var meetingType))
-        {
-            throw new AppValidationException(_appStrings.SessionMeetingTypeInvalid);
-        }
-
-        var meetingLink = string.IsNullOrWhiteSpace(request.MeetingLink)
-            ? null
-            : request.MeetingLink.Trim();
-
-        if (meetingType == MeetingType.Online)
-        {
-            if (!IsValidHttpsLink(meetingLink))
-            {
-                throw new AppValidationException(_appStrings.SessionOnlineLinkRequired);
-            }
-        }
-        else if (meetingLink is not null)
-        {
-            throw new AppValidationException(_appStrings.SessionOfflineMustNotHaveLink);
-        }
-
-        var menteeIds = (request.MenteeUserIds ?? [])
-            .Where(id => id > 0)
-            .ToList();
-        if (menteeIds.Count == 0)
-        {
-            throw new AppValidationException(_appStrings.SessionMenteesRequired);
-        }
-
-        if (menteeIds.Count != menteeIds.Distinct().Count())
-        {
-            throw new AppValidationException(_appStrings.SessionMenteeDuplicate);
-        }
-
-        foreach (var menteeId in menteeIds)
+        foreach (var menteeId in validated.MenteeIds)
         {
             var active = await _mentorshipRepository.GetActiveMentorshipAsync(mentorUserId, menteeId);
             if (active is null)
@@ -98,15 +52,14 @@ public class MentorSessionService : IMentorSessionService
             }
         }
 
-        var endTimeUtc = SessionTimeRange.GetEndUtc(startTimeUtc, durationMinutes);
         Session? created = null;
 
         await _sessionRepository.ExecuteInSerializableTransactionAsync(async () =>
         {
             var overlapping = await _sessionRepository.GetMentorSessionsOverlappingAsync(
                 mentorUserId,
-                startTimeUtc,
-                endTimeUtc);
+                validated.StartTimeUtc,
+                validated.EndTimeUtc);
             if (overlapping.Count > 0)
             {
                 throw new ConflictException(_appStrings.SessionTimeConflict);
@@ -115,13 +68,13 @@ public class MentorSessionService : IMentorSessionService
             var session = new Session
             {
                 MentorId = mentorUserId,
-                Topic = topic,
-                StartTimeUtc = startTimeUtc,
-                DurationMinutes = durationMinutes,
-                MeetingType = meetingType,
-                MeetingLink = meetingLink,
+                Topic = validated.Topic,
+                StartTimeUtc = validated.StartTimeUtc,
+                DurationMinutes = validated.DurationMinutes,
+                MeetingType = validated.MeetingType,
+                MeetingLink = validated.MeetingLink,
                 CreatedAt = DateTime.UtcNow,
-                Participants = menteeIds
+                Participants = validated.MenteeIds
                     .Select(id => new SessionParticipant { MenteeId = id })
                     .ToList()
             };
@@ -129,7 +82,7 @@ public class MentorSessionService : IMentorSessionService
             await _sessionRepository.AddAsync(session, saveChanges: false);
 
             var mentorName = SkillOverlap.FormatFullName(mentor.FirstName, mentor.LastName);
-            foreach (var menteeId in menteeIds)
+            foreach (var menteeId in validated.MenteeIds)
             {
                 await _notificationRepository.AddAsync(
                     new Notification
@@ -138,7 +91,7 @@ public class MentorSessionService : IMentorSessionService
                         Message = string.Format(
                             _appStrings.NotificationSessionScheduledTemplate,
                             mentorName,
-                            topic),
+                            validated.Topic),
                         IsRead = false,
                         CreatedAtUtc = DateTime.UtcNow
                     },
@@ -167,7 +120,7 @@ public class MentorSessionService : IMentorSessionService
     {
         await RequireMentorAsync(mentorUserId);
         var session = await _sessionRepository.GetByIdForMentorAsync(sessionId, mentorUserId)
-            ?? throw new AppValidationException(_appStrings.SessionNotFound);
+            ?? throw new NotFoundException(_appStrings.SessionNotFound);
 
         return MapMentorSession(session);
     }
@@ -200,7 +153,13 @@ public class MentorSessionService : IMentorSessionService
         await _sessionRepository.ExecuteInSerializableTransactionAsync(async () =>
         {
             var session = await _sessionRepository.GetTrackedByIdForMentorAsync(sessionId, mentorUserId)
-                ?? throw new AppValidationException(_appStrings.SessionNotFound);
+                ?? throw new NotFoundException(_appStrings.SessionNotFound);
+
+            var previousEndUtc = SessionTimeRange.GetEndUtc(session.StartTimeUtc, session.DurationMinutes);
+            if (previousEndUtc <= DateTime.UtcNow)
+            {
+                throw new AppValidationException(_appStrings.SessionAlreadyEnded);
+            }
 
             var overlapping = await _sessionRepository.GetMentorSessionsOverlappingExcludingAsync(
                 mentorUserId,
@@ -211,6 +170,11 @@ public class MentorSessionService : IMentorSessionService
             {
                 throw new ConflictException(_appStrings.SessionTimeConflict);
             }
+
+            var previousMenteeIds = session.Participants.Select(p => p.MenteeId).ToHashSet();
+            var newMenteeIds = validated.MenteeIds.ToHashSet();
+            var removedMenteeIds = previousMenteeIds.Except(newMenteeIds).ToList();
+            var previousTopic = session.Topic;
 
             session.Topic = validated.Topic;
             session.StartTimeUtc = validated.StartTimeUtc;
@@ -235,6 +199,22 @@ public class MentorSessionService : IMentorSessionService
                             _appStrings.NotificationSessionRescheduledTemplate,
                             mentorName,
                             validated.Topic),
+                        IsRead = false,
+                        CreatedAtUtc = DateTime.UtcNow
+                    },
+                    saveChanges: false);
+            }
+
+            foreach (var menteeId in removedMenteeIds)
+            {
+                await _notificationRepository.AddAsync(
+                    new Notification
+                    {
+                        UserId = menteeId,
+                        Message = string.Format(
+                            _appStrings.NotificationSessionCancelledTemplate,
+                            mentorName,
+                            previousTopic),
                         IsRead = false,
                         CreatedAtUtc = DateTime.UtcNow
                     },
@@ -278,6 +258,11 @@ public class MentorSessionService : IMentorSessionService
         if (durationMinutes <= 0)
         {
             throw new AppValidationException(_appStrings.SessionDurationInvalid);
+        }
+
+        if (durationMinutes > _appStrings.MaxSessionDuration)
+        {
+            throw new AppValidationException(_appStrings.SessionDurationTooLong);
         }
 
         if (!TryParseMeetingType(meetingTypeRaw, out var meetingType))

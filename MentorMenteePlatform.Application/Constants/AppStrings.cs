@@ -7,6 +7,7 @@ public sealed class AppStrings : IAppStrings
 
     public const string EmailRequiredMessage = "Email is required.";
     public const string PasswordRequiredMessage = "Password is required.";
+    public const string PasswordTooShortMessage = "Password must be at least 8 characters.";
     public const string NameRequiredMessage = "Full name is required.";
     public const string RoleRequiredMessage = "Role is required.";
     public const string ContactNumberRequiredMessage = "Contact number is required.";
@@ -14,7 +15,9 @@ public sealed class AppStrings : IAppStrings
     public const string InvalidEmailMessage = "Please enter a valid email address.";
     public const string ContactNumberPattern = @"^\d{10}$";
     public const string InvalidCredentialsMessage = "Invalid email or password.";
-    public const string EmailAlreadyRegisteredMessage = "An account with this email already exists.";
+    public const string EmailAlreadyRegisteredMessage =
+        "Unable to complete registration with the provided details.";
+    public const int PasswordMinLength = 8;
     public const string InvalidRoleMessage = "Role must be Mentor or Mentee.";
     public const string MenteeSkillsRequiredMessage = "Select at least one skill.";
     public const string MenteeSkillsTooManyMessage = "Select at most two skills.";
@@ -82,6 +85,14 @@ public sealed class AppStrings : IAppStrings
         "Start time must be in the future.";
     public const string SessionDurationInvalidMessage =
         "Duration must be greater than zero.";
+    public const string SessionDurationTooLongMessage =
+        "Duration must be 240 minutes or less.";
+    public const string SessionAlreadyEndedMessage =
+        "This session has already ended and cannot be rescheduled.";
+    public const string NotificationSessionCancelledMessage =
+        "{0} cancelled a session: {1}.";
+    public const string PendingUploadLimitExceededMessage =
+        "Too many certificate uploads in progress. Please try again later.";
     public const string SessionMenteesRequiredMessage =
         "Select at least one mentee.";
     public const string SessionMenteeDuplicateMessage =
@@ -113,6 +124,7 @@ public sealed class AppStrings : IAppStrings
     public const int FeedbackRatingMin = 1;
     public const int FeedbackRatingMax = 5;
     public const int DefaultSessionDurationMinutes = 30;
+    public const int MaxSessionDurationMinutes = 240;
 
     public const string MentorRequestStateNone = "None";
     public const string MentorRequestStatePending = "Pending";
@@ -126,6 +138,7 @@ public sealed class AppStrings : IAppStrings
 
     public string EmailRequired => EmailRequiredMessage;
     public string PasswordRequired => PasswordRequiredMessage;
+    public string PasswordTooShort => PasswordTooShortMessage;
     public string NameRequired => NameRequiredMessage;
     public string RoleRequired => RoleRequiredMessage;
     public string ContactNumberRequired => ContactNumberRequiredMessage;
@@ -185,6 +198,10 @@ public sealed class AppStrings : IAppStrings
     public string SessionTopicRequired => SessionTopicRequiredMessage;
     public string SessionStartMustBeFuture => SessionStartMustBeFutureMessage;
     public string SessionDurationInvalid => SessionDurationInvalidMessage;
+    public string SessionDurationTooLong => SessionDurationTooLongMessage;
+    public string SessionAlreadyEnded => SessionAlreadyEndedMessage;
+    public string NotificationSessionCancelledTemplate => NotificationSessionCancelledMessage;
+    public string PendingUploadLimitExceeded => PendingUploadLimitExceededMessage;
     public string SessionMenteesRequired => SessionMenteesRequiredMessage;
     public string SessionMenteeDuplicate => SessionMenteeDuplicateMessage;
     public string SessionMenteeNotAccepted => SessionMenteeNotAcceptedMessage;
@@ -202,6 +219,8 @@ public sealed class AppStrings : IAppStrings
     public string FeedbackTargetInvalid => FeedbackTargetInvalidMessage;
     public int FeedbackCommentMaxChars => FeedbackCommentMaxLength;
     public int DefaultSessionDuration => DefaultSessionDurationMinutes;
+    public int MaxSessionDuration => MaxSessionDurationMinutes;
+    public int MinPasswordLength => PasswordMinLength;
     public string RoleMentor => RoleMentorName;
     public string RoleMentee => RoleMenteeName;
     public int MinMenteeSkills => MinMenteeSkillCount;

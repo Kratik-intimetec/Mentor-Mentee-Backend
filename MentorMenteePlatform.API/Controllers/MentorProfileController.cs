@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MentorMenteePlatform.API.Extensions;
 using MentorMenteePlatform.Application.Constants;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Exceptions;
@@ -25,7 +26,7 @@ public class MentorProfileController : ControllerBase
     {
         try
         {
-            return Ok(await _profileService.GetProfileAsync(GetUserId()));
+            return Ok(await _profileService.GetProfileAsync(User.GetRequiredUserId()));
         }
         catch (AppValidationException ex)
         {
@@ -39,7 +40,7 @@ public class MentorProfileController : ControllerBase
     {
         try
         {
-            return Ok(await _profileService.UpdateSkillsAsync(GetUserId(), request));
+            return Ok(await _profileService.UpdateSkillsAsync(User.GetRequiredUserId(), request));
         }
         catch (AppValidationException ex)
         {
@@ -52,7 +53,7 @@ public class MentorProfileController : ControllerBase
     {
         try
         {
-            var result = await _profileService.GetCertificateAsync(GetUserId(), id);
+            var result = await _profileService.GetCertificateAsync(User.GetRequiredUserId(), id);
             if (result is null)
             {
                 return NotFound(new LoginErrorResponseDto
@@ -68,16 +69,5 @@ public class MentorProfileController : ControllerBase
         {
             return BadRequest(new LoginErrorResponseDto { Message = ex.Message });
         }
-    }
-
-    private int GetUserId()
-    {
-        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdValue, out var userId))
-        {
-            throw new UnauthorizedAccessException();
-        }
-
-        return userId;
     }
 }

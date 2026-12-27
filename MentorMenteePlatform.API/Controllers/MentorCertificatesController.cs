@@ -40,11 +40,13 @@ public class MentorCertificatesController : ControllerBase
         try
         {
             await using var stream = file.OpenReadStream();
+            var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
             var result = await _mentorCertificateService.VerifyUploadAsync(
                 stream,
                 file.FileName,
                 file.Length,
                 skillName,
+                clientIp,
                 cancellationToken);
             return Ok(result);
         }

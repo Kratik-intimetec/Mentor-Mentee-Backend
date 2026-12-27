@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MentorMenteePlatform.API.Extensions;
 using MentorMenteePlatform.Application.DTOs;
 using MentorMenteePlatform.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -21,24 +22,13 @@ public class NotificationsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<NotificationDto>>> Get()
     {
-        return Ok(await _notificationService.GetForUserAsync(GetUserId()));
+        return Ok(await _notificationService.GetForUserAsync(User.GetRequiredUserId()));
     }
 
     [HttpPost("mark-read")]
     public async Task<IActionResult> MarkRead()
     {
-        await _notificationService.MarkAllReadAsync(GetUserId());
+        await _notificationService.MarkAllReadAsync(User.GetRequiredUserId());
         return NoContent();
-    }
-
-    private int GetUserId()
-    {
-        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdValue, out var userId))
-        {
-            throw new UnauthorizedAccessException();
-        }
-
-        return userId;
     }
 }

@@ -21,6 +21,13 @@ public class QuizRepository : IQuizRepository
             .OrderByDescending(a => a.CreatedAt)
             .FirstOrDefaultAsync();
 
+    public async Task<QuizAttempt?> GetLatestSubmittedAttemptAsync(int userId) =>
+        await _context.QuizAttempts
+            .Include(a => a.Questions)
+            .Where(a => a.UserId == userId && a.SubmittedAt != null)
+            .OrderByDescending(a => a.SubmittedAt)
+            .FirstOrDefaultAsync();
+
     public async Task<QuizAttempt?> GetAttemptWithQuestionsAsync(int attemptId, int userId) =>
         await _context.QuizAttempts
             .Include(a => a.Questions)
@@ -30,23 +37,26 @@ public class QuizRepository : IQuizRepository
         QuizAttempt attempt,
         IReadOnlyList<QuizQuestion> questions)
     {
-        _context.QuizAttempts.Add(attempt);
-        await _context.SaveChangesAsync();
-
         foreach (var question in questions)
         {
-            question.QuizAttemptId = attempt.Id;
-            _context.QuizQuestions.Add(question);
+            attempt.Questions.Add(question);
         }
 
+        _context.QuizAttempts.Add(attempt);
         await _context.SaveChangesAsync();
-        attempt.Questions = questions.ToList();
         return attempt;
     }
 
     public async Task UpdateAttemptAsync(QuizAttempt attempt)
     {
         _context.QuizAttempts.Update(attempt);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task SaveAttemptAndUserAsync(QuizAttempt attempt, User user)
+    {
+        _context.QuizAttempts.Update(attempt);
+        _context.Users.Update(user);
         await _context.SaveChangesAsync();
     }
 

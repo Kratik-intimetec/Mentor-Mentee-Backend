@@ -169,6 +169,13 @@ public class MentorProfileServiceTests
         });
         _pending.Setup(x => x.PromoteToPermanentAsync(uploadId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(permanent);
+        _pending.Setup(x => x.TryDeleteFile(permanent)).Callback<string>(p =>
+        {
+            if (File.Exists(p))
+            {
+                File.Delete(p);
+            }
+        });
         _users.Setup(x => x.UpdateMentorSkillsAsync(It.IsAny<User>(), It.IsAny<IReadOnlyList<MentorCertificate>>()))
             .ThrowsAsync(new InvalidOperationException("db fail"));
 
