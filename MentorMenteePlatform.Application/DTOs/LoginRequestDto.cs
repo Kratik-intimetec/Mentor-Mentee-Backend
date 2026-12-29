@@ -1,13 +1,14 @@
 using System.ComponentModel.DataAnnotations;
+using MentorMenteePlatform.Application.Constants;
 
 namespace MentorMenteePlatform.Application.DTOs;
 
 public class LoginRequestDto
 {
-    [Required(ErrorMessage = "Email is required.")]
-    [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+    [Required(ErrorMessage = AppStrings.EmailRequiredMessage)]
+    [EmailAddress(ErrorMessage = AppStrings.InvalidEmailMessage)]
     public string Email { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Password is required.")]
+    [Required(ErrorMessage = AppStrings.PasswordRequiredMessage)]
     public string Password { get; set; } = string.Empty;
 }
